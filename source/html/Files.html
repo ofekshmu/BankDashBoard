@@ -333,7 +333,9 @@ body {
 .upload-zone:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
 /* ── Upload queue ─────────────────────────────────────────────── */
-.uq { margin: 0 16px 16px; display:none; }
+.uq { margin: 12px 16px 4px; display:none; }
+.file-row.just-up { animation: uq-flash 2.4s ease-out; }
+@keyframes uq-flash { 0%, 40% { background: var(--teal-light); box-shadow: inset 0 0 0 2px var(--teal); } 100% { background: transparent; box-shadow: none; } }
 .uq.on { display:block; }
 .uq-sum { display:flex; align-items:center; gap:10px; font-size:.82em; font-weight:600; color:var(--navy); margin-bottom:8px; }
 .uq-sum .uq-clear { margin-inline-start:auto; }
@@ -853,11 +855,27 @@ body {
     <div class="upload-sub" id="uz-sub">תבניות נתמכות: Isra-Card, Isra-Card-2026, American-Express, Cal, BeinLeumi-Bank, Leumi-Max</div>
   </div>
 
-  <!-- ── Upload queue (one card per file) ─────────────────────── -->
-  <div class="uq" id="uq">
-    <div class="uq-sum"><span id="uq-sum-txt"></span>
-      <button class="btn btn-ghost uq-clear" onclick="uqClearDone()">נקה שהסתיימו</button></div>
-    <div class="uq-list" id="uq-list" aria-live="polite"></div>
+
+  <!-- ── Section: All files ──────────────────────────────────── -->
+  <div class="section" id="sec-files">
+    <div class="section-header" onclick="toggleSection('sec-files')">
+      <div class="section-title">
+        📁 קבצים בתיקיית הקלט
+        <span class="section-count" id="files-count">–</span>
+      </div>
+      <span class="section-chevron">▲</span>
+    </div>
+    <div class="section-body" id="sec-files-body">
+      <!-- Upload queue: files being uploaded; each card becomes a row below once the scan picks it up -->
+      <div class="uq" id="uq">
+        <div class="uq-sum"><span id="uq-sum-txt"></span>
+          <button class="btn btn-ghost uq-clear" onclick="uqClearDone()">נקה שהסתיימו</button></div>
+        <div class="uq-list" id="uq-list" aria-live="polite"></div>
+      </div>
+      <div class="file-list" id="files-list">
+        <div class="sq-loading"><div class="sq-loader"></div></div>
+</div>
+    </div>
   </div>
 
   <!-- ── Section: DB files ────────────────────────────────────── -->
@@ -907,22 +925,6 @@ body {
 </div>
       </div>
 
-    </div>
-  </div>
-
-  <!-- ── Section: All files ──────────────────────────────────── -->
-  <div class="section" id="sec-files">
-    <div class="section-header" onclick="toggleSection('sec-files')">
-      <div class="section-title">
-        📁 קבצים בתיקיית הקלט
-        <span class="section-count" id="files-count">–</span>
-      </div>
-      <span class="section-chevron">▲</span>
-    </div>
-    <div class="section-body" id="sec-files-body">
-      <div class="file-list" id="files-list">
-        <div class="sq-loading"><div class="sq-loader"></div></div>
-</div>
     </div>
   </div>
 
@@ -984,6 +986,7 @@ async function scanFiles() {
     _recognized   = data.recognized   || [];
     _unrecognized = data.unrecognized || [];
 
+    uqHandOff();     // finished upload cards become the file rows rendered below
     renderFiles();
     loadDbFiles();   // the input-folder scan and the DB-files table can both change together (e.g. a file just got inserted and moved out of the input folder) — keep them in sync on every manual refresh
   } catch (e) {
@@ -1055,7 +1058,7 @@ function renderFiles() {
       ? `<button class="btn btn-primary parse-btn" id="pbtn-${CSS.escape(f.name)}" data-fname="${esc(f.name)}" onclick="insertFile(this.dataset.fname)">▶ עבד</button>`
       : `<button class="btn btn-ghost parse-btn" disabled title="כבר נמצא בבסיס הנתונים">✓ הוכנס</button>`;
     return `
-    <div class="file-row recognized" id="frow-${CSS.escape(f.name)}">
+    <div class="file-row recognized${_uqJust.has(f.name) ? ' just-up' : ''}" id="frow-${CSS.escape(f.name)}">
       <div class="file-icon">📄</div>
       <div class="file-info">
         <div class="file-name" title="${esc(f.name)}">${esc(f.name)}</div>
@@ -1088,6 +1091,7 @@ function renderFiles() {
   });
 
   list.innerHTML = [...recognizedRows, ...unrecognizedRows].join('');
+  _uqJust.clear();
 }
 
 // ── Log float helpers ──────────────────────────────────────────
@@ -1623,6 +1627,14 @@ function uqClearDone() {
   _uq = _uq.filter(i => i.status !== 'completed');
   uqRender();
 }
+let _uqJust = new Set();   // names handed over to the file list (flashed once)
+function uqHandOff() {
+  const names = new Set([..._recognized.map(f => f.name), ..._unrecognized.map(u => typeof u === 'string' ? u : u.name)]);
+  const gone = _uq.filter(i => i.status === 'completed' && names.has(i.name));
+  gone.forEach(i => _uqJust.add(i.name));
+  _uq = _uq.filter(i => !gone.includes(i));
+  uqRender();
+}
 function uqScheduleScan() {
   clearTimeout(_uqScanTimer);
   _uqScanTimer = setTimeout(() => {
@@ -1692,6 +1704,7 @@ function uqSummary() {
 function uqRender() {
   const box = document.getElementById('uq');
   box.classList.toggle('on', _uq.length > 0);
+  if (_uq.length) document.getElementById('sec-files').classList.remove('collapsed');  // show uploads even if the section was folded
   document.getElementById('uq-list').innerHTML = _uq.map(it =>
     `<div class="uq-card" id="uq-${it.id}" data-st="${it.status}">${_uqItemHtml(it)}</div>`).join('');
   uqSummary();

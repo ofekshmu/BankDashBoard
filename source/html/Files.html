@@ -306,6 +306,21 @@ body {
 .upload-zone .upload-lbl  { font-size: .88em; font-weight: 600; }
 .upload-zone .upload-sub  { font-size: .77em; margin-top: 4px; opacity: .8; }
 #file-upload-input { display: none; }
+
+/* ── Page stats strip ─────────────────────────────────────────── */
+.fstats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:0 16px 16px; }
+.fstat { background:var(--white,#fff); border:1.5px solid var(--border); border-radius:12px; padding:12px 16px;
+  display:flex; flex-direction:column; gap:2px; min-width:0; transition:border-color .2s, background .2s; }
+.fstat-v { font-size:1.5em; font-weight:700; color:var(--navy); line-height:1.15; font-variant-numeric:tabular-nums;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fstat-v.sm { font-size:.95em; line-height:1.5; unicode-bidi:plaintext; }
+.fstat-l { font-size:.74em; color:var(--text-muted); }
+.fstat-s { font-size:.72em; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fstat.ready { border-color:color-mix(in srgb, var(--teal) 55%, transparent); background:var(--teal-light); }
+.fstat.ready .fstat-v { color:var(--teal); }
+.fstat.warn { border-color:#e6b84d; background:#fff8e6; }
+.fstat.warn .fstat-v { color:#a8730a; }
+.fstat.clickable { cursor:pointer; }
 .upload-zone { position: relative; overflow: hidden; min-height: 132px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
 .upload-zone::before { content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s;
   background: radial-gradient(ellipse at center, var(--teal-glow) 0%, transparent 65%); }
@@ -814,6 +829,16 @@ body {
     </button>
   </div>
 
+  <!-- ── Stats strip ──────────────────────────────────────────── -->
+  <div class="fstats" id="fstats" aria-label="סיכום קבצים">
+    <div class="fstat"><div class="fstat-v" id="fs-db">–</div><div class="fstat-l">קבצים במאגר</div><div class="fstat-s" id="fs-db-s">&nbsp;</div></div>
+    <div class="fstat"><div class="fstat-v" id="fs-tx">–</div><div class="fstat-l">עסקאות במאגר</div><div class="fstat-s" id="fs-tx-s">&nbsp;</div></div>
+    <div class="fstat"><div class="fstat-v sm" id="fs-last">–</div><div class="fstat-l">קובץ אחרון שנקלט</div><div class="fstat-s" id="fs-last-s">&nbsp;</div></div>
+    <div class="fstat" id="fs-ready-box"><div class="fstat-v" id="fs-ready">–</div><div class="fstat-l">מוכנים לעיבוד</div><div class="fstat-s" id="fs-ready-s">&nbsp;</div></div>
+    <div class="fstat" id="fs-upd-box"><div class="fstat-v" id="fs-upd">–</div><div class="fstat-l">ממתינים להשוואה</div><div class="fstat-s">גרסה אחרת של קובץ קיים</div></div>
+    <div class="fstat" id="fs-unrec-box"><div class="fstat-v" id="fs-unrec">–</div><div class="fstat-l">לא מזוהים</div><div class="fstat-s">דורשים בדיקה</div></div>
+  </div>
+
   <!-- ── Upload zone ──────────────────────────────────────────── -->
   <div class="upload-zone" id="upload-zone" role="button" tabindex="0"
        aria-label="העלאת קבצים: גרור לכאן או לחץ לבחירה"
@@ -969,8 +994,41 @@ async function scanFiles() {
   }
 }
 
+// ── Stats strip (folder scan + DB files) ───────────────────────
+function updateStats() {
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  const n = x => x.toLocaleString('he-IL');
+  const dbf = _dbLoaded ? _dbFiles : null;
+  if (dbf) {
+    set('fs-db', n(dbf.length));
+    const fm = new Set(dbf.map(f => f.format)).size;
+    set('fs-db-s', fm + ' תבניות');
+    set('fs-tx', n(dbf.reduce((s, f) => s + (f.transaction_count || 0), 0)));
+    set('fs-tx-s', dbf.length ? 'ממוצע ' + n(Math.round(dbf.reduce((s, f) => s + (f.transaction_count || 0), 0) / dbf.length)) + ' לקובץ' : ' ');
+    const last = dbf.slice().sort((a, b) => (b.last_update || '').localeCompare(a.last_update || '') || (b.date || '').localeCompare(a.date || ''))[0];
+    if (last) {
+      set('fs-last', last.name);
+      document.getElementById('fs-last').title = last.name;
+      set('fs-last-s', [last.last_update, _fmtLabel(last.format)].filter(Boolean).join(' · '));
+    } else { set('fs-last', '—'); set('fs-last-s', ' '); }
+  }
+  const ready = _recognized.filter(f => f.is_new && !f.update).length;
+  const upd   = _recognized.filter(f => f.update).length;
+  const unrec = _unrecognized.length;
+  set('fs-ready', ready); set('fs-ready-s', ready ? 'לחץ לעיבוד בתיקיית הקלט' : 'אין קבצים חדשים');
+  set('fs-upd', upd); set('fs-unrec', unrec);
+  const flag = (id, cls, on) => { const e = document.getElementById(id); if (e) e.classList.toggle(cls, !!on); };
+  flag('fs-ready-box', 'ready', ready); flag('fs-upd-box', 'warn', upd); flag('fs-unrec-box', 'warn', unrec);
+  const rb = document.getElementById('fs-ready-box');
+  if (rb) {
+    rb.classList.toggle('clickable', ready > 0);
+    rb.onclick = ready ? () => document.getElementById('sec-files').scrollIntoView({behavior: 'smooth', block: 'start'}) : null;
+  }
+}
+
 // ── Render all files (recognized + unrecognized) as one list ───
 function renderFiles() {
+  updateStats();
   const list  = document.getElementById('files-list');
   const count = document.getElementById('files-count');
   const total = _recognized.length + _unrecognized.length;
@@ -1738,6 +1796,7 @@ async function loadDbFiles() {
     document.getElementById('db-fmt-grid').style.display  = '';
     document.getElementById('db-search-row').style.display = '';
 
+    updateStats();
     renderDbTable();
   } catch (e) {
     _dbLoaded = false;  // allow retry — don't get stuck until a full page reload

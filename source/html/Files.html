@@ -889,24 +889,6 @@ body {
     </div>
     <div class="section-body">
 
-      <!-- KPI cards -->
-      <div class="db-kpis" id="db-kpis" style="display:none">
-        <div class="db-kpi">
-          <div class="db-kpi-icon">🗄</div>
-          <div class="db-kpi-body">
-            <div class="db-kpi-value" id="db-stat-files">–</div>
-            <div class="db-kpi-label">קבצים במאגר</div>
-          </div>
-        </div>
-        <div class="db-kpi">
-          <div class="db-kpi-icon">📊</div>
-          <div class="db-kpi-body">
-            <div class="db-kpi-value" id="db-stat-tx">–</div>
-            <div class="db-kpi-label">סה"כ עסקאות</div>
-          </div>
-        </div>
-      </div>
-
       <!-- Format filter grid -->
       <div class="db-fmt-grid" id="db-fmt-grid" style="display:none"></div>
 
@@ -1781,9 +1763,6 @@ async function loadDbFiles() {
     if (!data.ok) throw new Error(data.error || 'שגיאה');
     _dbFiles = data.files || [];
 
-    const totalTx = data.total_transactions || 0;
-    document.getElementById('db-stat-files').textContent = _dbFiles.length.toLocaleString('he-IL');
-    document.getElementById('db-stat-tx').textContent    = totalTx.toLocaleString('he-IL');
     document.getElementById('db-files-count').textContent = _dbFiles.length;
 
     // Build format counts & filter buttons
@@ -1805,7 +1784,6 @@ async function loadDbFiles() {
          </button>`
       ).join('');
 
-    document.getElementById('db-kpis').style.display      = '';
     document.getElementById('db-fmt-grid').style.display  = '';
     document.getElementById('db-search-row').style.display = '';
 

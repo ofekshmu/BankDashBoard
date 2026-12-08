@@ -1938,16 +1938,7 @@ class AppManager:
             return out
 
         def _ser_org_alerts():
-            out = []
-            for a in (org_alerts or []):
-                try:
-                    if isinstance(a, dict):
-                        out.append({'title': str(a.get('title', '')), 'message': str(a.get('message', ''))})
-                    else:
-                        out.append({'title': str(getattr(a, 'title', '')), 'message': str(getattr(a, 'message', ''))})
-                except Exception:
-                    pass
-            return out
+            return [utils.organizer_alert_view(a) for a in (org_alerts or [])]
 
         def _ser_payments():
             if payments_df is None or (hasattr(payments_df, 'empty') and payments_df.empty):
@@ -2718,17 +2709,7 @@ class AppManager:
             return out
 
         def _ser_org_alerts():
-            out = []
-            for a in (org_alerts or []):
-                try:
-                    if isinstance(a, dict):
-                        out.append({'title': str(a.get('title', '')), 'message': str(a.get('message', ''))})
-                    else:
-                        out.append({'title': str(getattr(a, 'title', '')),
-                                    'message': str(getattr(a, 'message', ''))})
-                except Exception:
-                    pass
-            return out
+            return [utils.organizer_alert_view(a) for a in (org_alerts or [])]
 
         _month_names = {
             1: 'ינואר', 2: 'פברואר', 3: 'מרץ', 4: 'אפריל',

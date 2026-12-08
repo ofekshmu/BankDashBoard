@@ -101,3 +101,32 @@ def test_one_charge_explains_one_card(monkeypatch):
     monkeypatch.setattr(utils, '_recent_card_charge', staticmethod(lambda card, month, cache: 578.0))
     found = utils.match_missing_cells(_cells('2922', '7574'), [_row(date(2026, 11, 2))], DESC, FULL, LEN)
     assert len(found) == 1
+
+
+# ── The alert as the monthly page receives it ────────────────────────────────
+
+ALERT = {'col': 'Isra-Card | 1234', 'fmt': 'Isra-Card', 'card': '1234',
+         'untagged': (date(2026, 12, 2), 577.89, NAME, 'missing')}
+
+
+def _source(*parts):
+    with open(os.path.join(os.path.dirname(__file__), '..', 'source', *parts), encoding='utf-8') as f:
+        return f.read()
+
+
+def test_the_page_gets_a_title_and_a_message_for_a_missing_card():
+    view = utils.organizer_alert_view(ALERT)
+    assert view['title'] == 'חסר קובץ — Isra-Card | 1234'
+    assert view['message'] == 'חיוב בבנק: ' + NAME + ' · ₪577.89 · 02/12/2026'
+
+
+def test_every_payload_builder_uses_that_view():
+    src = _source('AppManager.py')
+    assert src.count('utils.organizer_alert_view(a)') == src.count('def _ser_org_alerts') > 0
+
+
+def test_the_page_does_not_escape_text_it_sets_as_text():
+    # textContent never parses HTML, so escaping first shows &quot; inside bank names such as בע"מ
+    page = _source('html', 'Base_template.html')
+    body = page[page.index('function _renderOrganizerAlerts'):page.index('// ── Accounts Table')]
+    assert '_esc(' not in body

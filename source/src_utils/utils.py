@@ -211,14 +211,14 @@ class utils:
                 icon.string = "⚠"
                 row.append(icon)
 
+                view = utils.organizer_alert_view(oa)
                 body = _otag("div")
                 lbl = _otag("span", class_="org-missing-label")
-                lbl.string = f"חסר עסקה — {oa['col']}"
+                lbl.string = view['title']
                 body.append(lbl)
 
-                ut = oa["untagged"]
                 det = _otag("div", class_="org-missing-detail")
-                det.string = f"{ut[2]} | ₪{ut[1]} | {ut[0]}"
+                det.string = view['message']
                 body.append(det)
 
                 row.append(body)
@@ -3367,6 +3367,14 @@ Please Make sure that none of the following formats have their 'Identifications 
             return old_card == new_card and new_fmt != old_fmt and new_fmt.startswith(old_fmt)
         return {col for col, last in last_by_col.items()
                 if any(successor(col, other) and other_last > last for other, other_last in last_by_col.items())}
+
+    @staticmethod
+    def organizer_alert_view(alert):
+        """The title and message shown for one entry of get_organizer_alerts_for_month."""
+        day, amount, name = alert['untagged'][:3]
+        shown_day = day.strftime('%d/%m/%Y') if hasattr(day, 'strftime') else str(day)[:10]
+        return {'title': f"חסר קובץ — {alert['col']}",
+                'message': f"חיוב בבנק: {name} · ₪{amount} · {shown_day}"}
 
     @staticmethod
     def get_organizer_alerts_for_month(t):

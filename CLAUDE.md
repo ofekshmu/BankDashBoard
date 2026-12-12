@@ -334,6 +334,16 @@ Use `btnRun(btn, () => fetch(...), {loading, success, error})` for an async acti
 
 ---
 
+## Wall tablet plant summary (`GET /api/dashboard/plants`)
+
+Public in `_require_auth` (that exact path only); it checks `X-Dashboard-Key` against env `DASHBOARD_API_KEY` itself, with its
+own failure counter (never the password's). Read-only: `plant_service.dashboard_plants` computes the automatic waterings in
+memory and `get_read_store()` skips `ensure()` — keep it that way. Status comes from `_page_status`, shared with the page.
+The tablet (separate HomeDashboard project) depends on the response shape: `docs/dashboard-plants-api.md`.
+Tests: `tests/test_dashboard_plants.py`.
+
+---
+
 ## Color palette
 
 | Token | Hex | Used for |

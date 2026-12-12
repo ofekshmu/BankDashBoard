@@ -3,8 +3,10 @@
 Every mutating endpoint returns the full page payload so the client can
 refresh its once-a-day cache in one round trip.
 """
+import hmac
 import logging
 import os
+import time
 from datetime import date, datetime, timezone
 
 from flask import Blueprint, Response, jsonify, request, send_file
@@ -26,6 +28,13 @@ def get_store():
     store = PlantStore(DataBase())
     store.ensure()
     return store
+
+
+def get_read_store():
+    """A PlantStore that is only read from: no `ensure()`, which creates and alters tables."""
+    from database import DataBase
+    from plant_store import PlantStore
+    return PlantStore(DataBase())
 
 
 def _body():
@@ -214,3 +223,64 @@ def api_plant_config(cid):
 @plants_bp.route('/api/plants/water-due', methods=['POST'])
 def api_plants_water_due():
     return _respond(lambda s, t: {'watered_count': svc.water_due(s, _body(), t)})
+
+
+# ── The wall tablet (HomeDashboard) ────────────────────────────────────────
+# Public in WebApp._require_auth: this route checks its own key instead of the session.
+# Wrong keys are counted apart from wrong passwords, so a misconfigured tablet can never lock
+# the owner (same home address) out of the login. In-process memory, like the password throttle.
+KEY_MAX_FAILURES = 5
+KEY_WINDOW_SECONDS = 600
+KEY_LOCK_SECONDS = 300
+_key_failures: dict = {}
+_key_locked_until: dict = {}
+
+
+def _key_now():
+    return time.time()
+
+
+def _refuse(status, error, headers=None):
+    return jsonify({'ok': False, 'error': error}), status, dict(headers or {}, **{'Cache-Control': 'no-store'})
+
+
+def _check_dashboard_key():
+    """None when the request carries the right key, else the refusal."""
+    expected = os.environ.get('DASHBOARD_API_KEY', '').strip()
+    if not expected:
+        return _refuse(503, 'dashboard API is not configured')
+    fwd = request.headers.get('X-Forwarded-For', '')
+    who = (fwd.split(',')[0].strip() if fwd else '') or request.remote_addr or 'unknown'
+    now = _key_now()
+    until = _key_locked_until.get(who, 0)
+    if until > now:
+        return _refuse(429, 'too many attempts — try again later', {'Retry-After': str(int(until - now) + 1)})
+    given = request.headers.get('X-Dashboard-Key', '')
+    if hmac.compare_digest(given.encode('utf-8'), expected.encode('utf-8')):
+        _key_failures.pop(who, None)
+        _key_locked_until.pop(who, None)
+        return None
+    recent = [t for t in _key_failures.get(who, []) if now - t < KEY_WINDOW_SECONDS] + [now]
+    _key_failures[who] = recent
+    if len(recent) >= KEY_MAX_FAILURES:
+        _key_locked_until[who] = now + KEY_LOCK_SECONDS
+        _key_failures.pop(who, None)
+    return _refuse(401, 'unauthorized')
+
+
+@plants_bp.route('/api/dashboard/plants')
+def api_dashboard_plants():
+    refusal = _check_dashboard_key()
+    if refusal:
+        return refusal
+    try:
+        today = _today()
+        resp = jsonify({'ok': True, 'today': today.isoformat(),
+                        'plants': svc.dashboard_plants(get_read_store(), today)})
+        resp.headers['Cache-Control'] = 'no-store'
+        return resp
+    except svc.PlantError as e:
+        return _refuse(e.status, str(e))
+    except Exception:
+        logger.exception('dashboard plants request failed')
+        return _refuse(500, 'server error')

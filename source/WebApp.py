@@ -507,6 +507,7 @@ _PUBLIC_PATHS = {
     '/apple-touch-icon.png', '/apple-touch-icon-precomposed.png',
     '/manifest.json', '/design-system.css', '/palettes.css', '/stagger.css', '/motion.css', '/buttons.css', '/nav.js', '/plant-icons.js',
     '/api/auth/verify', '/api/auth/check', '/api/version',
+    '/api/dashboard/plants',   # the wall tablet: no session, checks X-Dashboard-Key itself (routes/plant_routes.py)
 }
 
 

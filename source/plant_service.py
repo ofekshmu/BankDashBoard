@@ -649,6 +649,49 @@ def _event_json(e):
             'source': e['source'], 'note': e['note']}
 
 
+def _page_status(p, last_water, today, today_row):
+    """(days since watering, status) exactly as the plants page shows them."""
+    since, status = plant_status(p, last_water, today)
+    if p['irrigation_mode'] == 'auto':
+        status = 'auto'  # no due/overdue for plants watered by their own system
+    return since, soil_checked_status(status, today_row)   # checked moist/wet today → not "should water"
+
+
+def dashboard_plants(store, today):
+    """The wall tablet's plant summary: what the page would show today, computed without writing anything.
+
+    The page records the scheduled automatic waterings when it loads (`materialize`); here the same
+    days are worked out in memory, so `last_watered` is current even if nobody opened the page.
+    """
+    plants = store.list_plants()
+    ids = [p['id'] for p in plants]
+    configs = {c['id']: c for c in store.list_configs()}
+    start = timeline_window(today)[0]
+    days = store.get_days(ids, start, today)
+    materialized = store.last_materialized_days(ids)
+    lasts = store.last_event_dates(ids, today)
+    rooms = {r['id']: r['name'] for r in store.list_rooms()}
+    out = []
+    for p in plants:
+        rows = days.get(p['id'], [])
+        water = lasts.get(p['id'], {}).get('water')
+        if p['irrigation_mode'] == 'auto':
+            last = materialized.get(p['id'])
+            if last is None or last < today:
+                missing = materialize_rows(p, last, today, set(store.water_dates(p['id'])),
+                                           _schedule(_plant_config(p, configs)))
+                rows = rows + [r for r in missing if r['day'] >= start]
+            scheduled = [r['day'] for r in rows
+                         if r['auto_expected'] and not r['auto_confirmed'] and not r['watered']]
+            water = max(scheduled + ([water] if water else []), default=None)
+        today_row = next((r for r in rows if r['day'] == today), None)
+        since, status = _page_status(p, water, today, today_row)
+        out.append({'id': p['id'], 'name': p['name'], 'room': rooms.get(p.get('room_id')), 'status': status,
+                    'last_watered': water.isoformat() if water else None, 'days_since': since,
+                    'interval_days': p['interval_days']})
+    return out
+
+
 def build_payload(store, today):
     plants, configs = materialize(store, today)
     ids = [p['id'] for p in plants]
@@ -663,11 +706,8 @@ def build_payload(store, today):
     out, suggestions = [], []
     for p in plants:
         le = lasts.get(p['id'], {})
-        since, status = plant_status(p, le.get('water'), today)
-        if p['irrigation_mode'] == 'auto':
-            status = 'auto'  # no due/overdue for plants watered by their own system
         today_row = next((r for r in days.get(p['id'], []) if r['day'] == today), None)
-        status = soil_checked_status(status, today_row)   # checked moist/wet today → not "should water"
+        since, status = _page_status(p, le.get('water'), today, today_row)
         cfg = _plant_config(p, configs_by_id)
         out.append(_plant_json(p, le.get('water'), since, status, active_rooms, cfg, photos.get(p['id'])))
         sugg_plant = dict(p, config_name=cfg['name']) if cfg else p

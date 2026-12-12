@@ -307,6 +307,67 @@ body {
 .upload-zone .upload-sub  { font-size: .77em; margin-top: 4px; opacity: .8; }
 #file-upload-input { display: none; }
 
+/* ── Page stats strip ─────────────────────────────────────────── */
+.fstats { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:12px; margin:0 16px 16px; }
+.fstat { background:var(--white,#fff); border:1.5px solid var(--border); border-radius:12px; padding:12px 16px;
+  display:flex; flex-direction:column; gap:2px; min-width:0; transition:border-color .2s, background .2s; }
+.fstat-v { font-size:1.5em; font-weight:700; color:var(--navy); line-height:1.15; font-variant-numeric:tabular-nums;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fstat-v.sm { font-size:.95em; line-height:1.5; unicode-bidi:plaintext; }
+.fstat-l { font-size:.74em; color:var(--text-muted); }
+.fstat-s { font-size:.72em; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fstat.ready { border-color:color-mix(in srgb, var(--teal) 55%, transparent); background:var(--teal-light); }
+.fstat.ready .fstat-v { color:var(--teal); }
+.fstat.warn { border-color:#e6b84d; background:#fff8e6; }
+.fstat.warn .fstat-v { color:#a8730a; }
+.fstat.clickable { cursor:pointer; }
+.upload-zone { position: relative; overflow: hidden; min-height: 132px; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+.upload-zone::before { content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s;
+  background: radial-gradient(ellipse at center, var(--teal-glow) 0%, transparent 65%); }
+.upload-zone.drag-over { border-style: solid; border-width: 2px; box-shadow: 0 0 0 4px var(--teal-glow); }
+.upload-zone.drag-over::before { opacity: 1; }
+.upload-zone.drag-bad { border-color:#e0556b; background:#fdecef; color:#c23b52; box-shadow:0 0 0 4px rgba(224,85,107,.15); }
+.upload-zone > * { position: relative; }
+.upload-zone.drag-over .upload-icon { transform: translateY(-3px) scale(1.08); }
+.upload-zone .upload-icon { transition: transform .2s; }
+.upload-zone:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* ── Upload queue ─────────────────────────────────────────────── */
+.uq { margin: 12px 16px 4px; display:none; }
+.file-row.just-up { animation: uq-flash 2.4s ease-out; }
+@keyframes uq-flash { 0%, 40% { background: var(--teal-light); box-shadow: inset 0 0 0 2px var(--teal); } 100% { background: transparent; box-shadow: none; } }
+.uq.on { display:block; }
+.uq-sum { display:flex; align-items:center; gap:10px; font-size:.82em; font-weight:600; color:var(--navy); margin-bottom:8px; }
+.uq-sum .uq-clear { margin-inline-start:auto; }
+.uq-list { display:flex; flex-direction:column; gap:10px; }
+.uq-card { background:var(--white,#fff); border:1.5px solid var(--border); border-radius:12px; padding:12px 14px;
+  display:grid; grid-template-columns:auto 1fr auto; gap:4px 12px; align-items:center; transition:border-color .2s, background .2s; }
+.uq-card[data-st="uploading"], .uq-card[data-st="processing"], .uq-card[data-st="retrying"] { border-color:var(--teal); }
+.uq-card[data-st="completed"] { border-color:color-mix(in srgb, var(--teal) 55%, transparent); background:var(--teal-light); }
+.uq-card[data-st="failed"], .uq-card[data-st="invalid"] { border-color:#e0556b; background:#fdf2f4; }
+.uq-ic { width:38px; height:38px; border-radius:10px; background:var(--teal-light); color:var(--teal); display:flex; align-items:center; justify-content:center; font-size:1.2em; grid-row:span 2; }
+.uq-card[data-st="failed"] .uq-ic, .uq-card[data-st="invalid"] .uq-ic { background:#fbdde2; color:#c23b52; }
+.uq-name { font-weight:600; font-size:.88em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; unicode-bidi:plaintext; }
+.uq-meta { font-size:.76em; color:var(--text-muted); display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; }
+.uq-tag { background:var(--teal-light); color:var(--teal); border-radius:6px; padding:0 6px; font-weight:600; }
+.uq-pct { font-size:1.15em; font-weight:700; color:var(--teal); font-variant-numeric:tabular-nums; min-width:3.2em; text-align:end; }
+.uq-card[data-st="failed"] .uq-pct, .uq-card[data-st="invalid"] .uq-pct { color:#c23b52; }
+.uq-bar { grid-column:1 / -1; height:6px; border-radius:99px; background:var(--border); overflow:hidden; margin-top:6px; }
+.uq-fill { height:100%; width:0; background:var(--teal); border-radius:99px; transition:width .15s linear; }
+.uq-card[data-st="failed"] .uq-fill { background:#e0556b; }
+.uq-card[data-st="processing"] .uq-fill { animation:uq-pulse 1.2s ease-in-out infinite; }
+.uq-bar.ind .uq-fill { width:40% !important; animation:uq-slide 1.1s ease-in-out infinite; }
+.uq-err { grid-column:1 / -1; display:flex; align-items:center; gap:10px; flex-wrap:wrap; font-size:.8em; color:#c23b52; margin-top:6px; }
+.uq-err .btn { padding:3px 12px; font-size:.95em; }
+.uq-acts { display:flex; gap:6px; align-items:center; }
+.uq-x { background:none; border:0; cursor:pointer; color:var(--text-muted); font-size:1em; padding:2px 6px; border-radius:6px; }
+.uq-x:hover { color:var(--navy); background:var(--border); }
+@keyframes uq-pulse { 50% { opacity:.55; } }
+@keyframes uq-slide { 0% { margin-inline-start:-40%; } 100% { margin-inline-start:100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .upload-zone, .upload-zone *, .uq-card, .uq-fill { transition:none !important; animation:none !important; }
+}
+
 /* ── Toast ────────────────────────────────────────────────────── */
 .toast-area {
   position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%);
@@ -765,20 +826,53 @@ body {
     <button class="btn btn-primary" onclick="insertAll()" id="insert-all-btn" style="display:none">
       ▶ עבד את כולם
     </button>
-    <button class="btn btn-ghost" onclick="openUpload()" style="margin-right:auto">
-      ⬆ העלה קובץ
-    </button>
+  </div>
+
+  <!-- ── Stats strip ──────────────────────────────────────────── -->
+  <div class="fstats" id="fstats" aria-label="סיכום קבצים">
+    <div class="fstat"><div class="fstat-v" id="fs-db">–</div><div class="fstat-l">קבצים במאגר</div><div class="fstat-s" id="fs-db-s">&nbsp;</div></div>
+    <div class="fstat"><div class="fstat-v" id="fs-tx">–</div><div class="fstat-l">עסקאות במאגר</div><div class="fstat-s" id="fs-tx-s">&nbsp;</div></div>
+    <div class="fstat"><div class="fstat-v sm" id="fs-last">–</div><div class="fstat-l">קובץ אחרון שנקלט</div><div class="fstat-s" id="fs-last-s">&nbsp;</div></div>
+    <div class="fstat" id="fs-ready-box"><div class="fstat-v" id="fs-ready">–</div><div class="fstat-l">מוכנים לעיבוד</div><div class="fstat-s" id="fs-ready-s">&nbsp;</div></div>
+    <div class="fstat" id="fs-upd-box"><div class="fstat-v" id="fs-upd">–</div><div class="fstat-l">ממתינים להשוואה</div><div class="fstat-s">גרסה אחרת של קובץ קיים</div></div>
+    <div class="fstat" id="fs-unrec-box"><div class="fstat-v" id="fs-unrec">–</div><div class="fstat-l">לא מזוהים</div><div class="fstat-s">דורשים בדיקה</div></div>
   </div>
 
   <!-- ── Upload zone ──────────────────────────────────────────── -->
-  <div class="upload-zone" id="upload-zone"
+  <div class="upload-zone" id="upload-zone" role="button" tabindex="0"
+       aria-label="העלאת קבצים: גרור לכאן או לחץ לבחירה"
        onclick="openUpload()"
+       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openUpload();}"
+       ondragenter="onDragEnter(event)"
        ondragover="onDragOver(event)"
        ondragleave="onDragLeave(event)"
        ondrop="onDrop(event)">
-    <div class="upload-icon">📂</div>
-    <div class="upload-lbl">גרור קבצים לכאן, או לחץ לבחירה</div>
-    <div class="upload-sub">תבניות נתמכות: Isra-Card, Isra-Card-2026, American-Express, Cal, BeinLeumi-Bank, Leumi-Max</div>
+    <div class="upload-icon" id="uz-icon">📂</div>
+    <div class="upload-lbl" id="uz-lbl">גרור קבצים לכאן, או לחץ לבחירה</div>
+    <div class="upload-sub" id="uz-sub">תבניות נתמכות: Isra-Card, Isra-Card-2026, American-Express, Cal, BeinLeumi-Bank, Leumi-Max</div>
+  </div>
+
+
+  <!-- ── Section: All files ──────────────────────────────────── -->
+  <div class="section" id="sec-files">
+    <div class="section-header" onclick="toggleSection('sec-files')">
+      <div class="section-title">
+        📁 קבצים בתיקיית הקלט
+        <span class="section-count" id="files-count">–</span>
+      </div>
+      <span class="section-chevron">▲</span>
+    </div>
+    <div class="section-body" id="sec-files-body">
+      <!-- Upload queue: files being uploaded; each card becomes a row below once the scan picks it up -->
+      <div class="uq" id="uq">
+        <div class="uq-sum"><span id="uq-sum-txt"></span>
+          <button class="btn btn-ghost uq-clear" onclick="uqClearDone()">נקה שהסתיימו</button></div>
+        <div class="uq-list" id="uq-list" aria-live="polite"></div>
+      </div>
+      <div class="file-list" id="files-list">
+        <div class="sq-loading"><div class="sq-loader"></div></div>
+</div>
+    </div>
   </div>
 
   <!-- ── Section: DB files ────────────────────────────────────── -->
@@ -791,24 +885,6 @@ body {
       <span class="section-chevron">▲</span>
     </div>
     <div class="section-body">
-
-      <!-- KPI cards -->
-      <div class="db-kpis" id="db-kpis" style="display:none">
-        <div class="db-kpi">
-          <div class="db-kpi-icon">🗄</div>
-          <div class="db-kpi-body">
-            <div class="db-kpi-value" id="db-stat-files">–</div>
-            <div class="db-kpi-label">קבצים במאגר</div>
-          </div>
-        </div>
-        <div class="db-kpi">
-          <div class="db-kpi-icon">📊</div>
-          <div class="db-kpi-body">
-            <div class="db-kpi-value" id="db-stat-tx">–</div>
-            <div class="db-kpi-label">סה"כ עסקאות</div>
-          </div>
-        </div>
-      </div>
 
       <!-- Format filter grid -->
       <div class="db-fmt-grid" id="db-fmt-grid" style="display:none"></div>
@@ -828,22 +904,6 @@ body {
 </div>
       </div>
 
-    </div>
-  </div>
-
-  <!-- ── Section: All files ──────────────────────────────────── -->
-  <div class="section" id="sec-files">
-    <div class="section-header" onclick="toggleSection('sec-files')">
-      <div class="section-title">
-        📁 קבצים בתיקיית הקלט
-        <span class="section-count" id="files-count">–</span>
-      </div>
-      <span class="section-chevron">▲</span>
-    </div>
-    <div class="section-body" id="sec-files-body">
-      <div class="file-list" id="files-list">
-        <div class="sq-loading"><div class="sq-loader"></div></div>
-</div>
     </div>
   </div>
 
@@ -905,6 +965,7 @@ async function scanFiles() {
     _recognized   = data.recognized   || [];
     _unrecognized = data.unrecognized || [];
 
+    uqHandOff();     // finished upload cards become the file rows rendered below
     renderFiles();
     loadDbFiles();   // the input-folder scan and the DB-files table can both change together (e.g. a file just got inserted and moved out of the input folder) — keep them in sync on every manual refresh
   } catch (e) {
@@ -915,8 +976,41 @@ async function scanFiles() {
   }
 }
 
+// ── Stats strip (folder scan + DB files) ───────────────────────
+function updateStats() {
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
+  const n = x => x.toLocaleString('he-IL');
+  const dbf = _dbLoaded ? _dbFiles : null;
+  if (dbf) {
+    set('fs-db', n(dbf.length));
+    const fm = new Set(dbf.map(f => f.format)).size;
+    set('fs-db-s', fm + ' תבניות');
+    set('fs-tx', n(dbf.reduce((s, f) => s + (f.transaction_count || 0), 0)));
+    set('fs-tx-s', dbf.length ? 'ממוצע ' + n(Math.round(dbf.reduce((s, f) => s + (f.transaction_count || 0), 0) / dbf.length)) + ' לקובץ' : ' ');
+    const last = dbf.slice().sort((a, b) => (b.last_update || '').localeCompare(a.last_update || '') || (b.date || '').localeCompare(a.date || ''))[0];
+    if (last) {
+      set('fs-last', last.name);
+      document.getElementById('fs-last').title = last.name;
+      set('fs-last-s', [last.last_update, _fmtLabel(last.format)].filter(Boolean).join(' · '));
+    } else { set('fs-last', '—'); set('fs-last-s', ' '); }
+  }
+  const ready = _recognized.filter(f => f.is_new && !f.update).length;
+  const upd   = _recognized.filter(f => f.update).length;
+  const unrec = _unrecognized.length;
+  set('fs-ready', ready); set('fs-ready-s', ready ? 'לחץ לעיבוד בתיקיית הקלט' : 'אין קבצים חדשים');
+  set('fs-upd', upd); set('fs-unrec', unrec);
+  const flag = (id, cls, on) => { const e = document.getElementById(id); if (e) e.classList.toggle(cls, !!on); };
+  flag('fs-ready-box', 'ready', ready); flag('fs-upd-box', 'warn', upd); flag('fs-unrec-box', 'warn', unrec);
+  const rb = document.getElementById('fs-ready-box');
+  if (rb) {
+    rb.classList.toggle('clickable', ready > 0);
+    rb.onclick = ready ? () => document.getElementById('sec-files').scrollIntoView({behavior: 'smooth', block: 'start'}) : null;
+  }
+}
+
 // ── Render all files (recognized + unrecognized) as one list ───
 function renderFiles() {
+  updateStats();
   const list  = document.getElementById('files-list');
   const count = document.getElementById('files-count');
   const total = _recognized.length + _unrecognized.length;
@@ -943,7 +1037,7 @@ function renderFiles() {
       ? `<button class="btn btn-primary parse-btn" id="pbtn-${CSS.escape(f.name)}" data-fname="${esc(f.name)}" onclick="insertFile(this.dataset.fname)">▶ עבד</button>`
       : `<button class="btn btn-ghost parse-btn" disabled title="כבר נמצא בבסיס הנתונים">✓ הוכנס</button>`;
     return `
-    <div class="file-row recognized" id="frow-${CSS.escape(f.name)}">
+    <div class="file-row recognized${_uqJust.has(f.name) ? ' just-up' : ''}" id="frow-${CSS.escape(f.name)}">
       <div class="file-icon">📄</div>
       <div class="file-info">
         <div class="file-name" title="${esc(f.name)}">${esc(f.name)}</div>
@@ -976,6 +1070,7 @@ function renderFiles() {
   });
 
   list.innerHTML = [...recognizedRows, ...unrecognizedRows].join('');
+  _uqJust.clear();
 }
 
 // ── Log float helpers ──────────────────────────────────────────
@@ -1402,42 +1497,226 @@ function openUpload() {
   document.getElementById('file-upload-input').click();
 }
 
-async function handleFileUpload(files) {
+// Per-file queue: each file is its own item with its own state
+// (validating → queued → uploading → processing → completed | failed | invalid).
+const _UQ_EXT = ['xls', 'xlsx', 'csv'];
+const _UQ_MAX_PARALLEL = 2;
+let _uq = [];          // upload items
+let _uqSeq = 0;
+let _uqScanTimer = null;
+
+function _uqSize(n) {
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function _uqDur(s) {
+  if (!isFinite(s) || s < 0) return '';
+  if (s < 60) return 'כ-' + Math.max(1, Math.round(s)) + ' שנ׳';
+  return 'כ-' + Math.round(s / 60) + ' דק׳';
+}
+
+function handleFileUpload(files) {
   if (!files || !files.length) return;
-  const fileArr = Array.from(files);
-  let uploaded = 0;
-
-  for (const file of fileArr) {
-    const fd = new FormData();
-    fd.append('file', file);
-    try {
-      const res  = await fetch('/api/files/upload', {method:'POST', body: fd});
-      const data = await res.json();
-      if (data.ok) { uploaded++; }
-      else         { toast('שגיאה בהעלאת ' + file.name + ': ' + data.error, 'err'); }
-    } catch (e) {
-      toast('שגיאת רשת בהעלאה: ' + e.message, 'err');
+  Array.from(files).forEach(file => {
+    const it = { id: ++_uqSeq, file, name: file.name, size: file.size, status: 'validating',
+                 loaded: 0, speed: 0, eta: null, error: null, retryable: false, xhr: null, t0: 0, tLast: 0, lLast: 0 };
+    const ext = (file.name.split('.').pop() || '').toLowerCase();
+    if (_UQ_EXT.indexOf(ext) < 0) {
+      it.status = 'invalid'; it.error = 'סוג קובץ לא נתמך — יש להעלות xls, xlsx או csv.';
+    } else if (!file.size) {
+      it.status = 'invalid'; it.error = 'הקובץ ריק.';
+    } else {
+      it.status = 'queued';
     }
-  }
+    _uq.push(it);
+  });
+  document.getElementById('file-upload-input').value = '';
+  uqRender();
+  uqPump();
+}
 
-  if (uploaded > 0) {
-    toast(`✅ ${uploaded} קבצים הועלו — סורק מחדש…`, 'ok');
-    document.getElementById('file-upload-input').value = '';
-    setTimeout(scanFiles, 600);
+function uqPump() {
+  let running = _uq.filter(i => i.status === 'uploading' || i.status === 'retrying').length;
+  for (const it of _uq) {
+    if (running >= _UQ_MAX_PARALLEL) break;
+    if (it.status === 'queued') { uqSend(it); running++; }
   }
+}
+
+function uqSend(it) {
+  it.status = 'uploading'; it.loaded = 0; it.error = null; it.speed = 0; it.eta = null;
+  it.t0 = it.tLast = performance.now(); it.lLast = 0;
+  const xhr = new XMLHttpRequest();
+  it.xhr = xhr;
+  xhr.open('POST', '/api/files/upload');
+  xhr.upload.onprogress = e => {
+    if (!e.lengthComputable) return;
+    it.loaded = e.loaded;
+    const now = performance.now();
+    if (now - it.tLast > 400) {                       // smooth the speed estimate
+      const inst = (e.loaded - it.lLast) / ((now - it.tLast) / 1000);
+      it.speed = it.speed ? it.speed * 0.6 + inst * 0.4 : inst;
+      it.tLast = now; it.lLast = e.loaded;
+      it.eta = (it.speed > 0 && now - it.t0 > 1200) ? (it.size - e.loaded) / it.speed : null;
+    }
+    if (it.loaded >= it.size) it.status = 'processing';   // bytes sent, waiting for the server's OK
+    uqRenderItem(it);
+  };
+  const fail = (msg, retryable) => {
+    it.status = 'failed'; it.error = msg; it.retryable = retryable; it.xhr = null;
+    uqRender(); uqPump();
+  };
+  xhr.onload = () => {
+    let data = null;
+    try { data = JSON.parse(xhr.responseText); } catch (_) {}
+    if (xhr.status === 200 && data && data.ok) {
+      it.status = 'completed'; it.loaded = it.size; it.xhr = null;
+      uqRender(); uqPump(); uqScheduleScan();
+    } else if (data && data.error) {
+      fail(data.error, false);
+    } else {
+      fail('השרת החזיר שגיאה (' + xhr.status + ').', true);
+    }
+  };
+  xhr.onerror   = () => fail('החיבור נותק לפני שההעלאה הסתיימה. הקובץ נשאר טעון — אפשר לנסות שוב.', true);
+  xhr.ontimeout = () => fail('ההעלאה ארכה יותר מדי. הקובץ נשאר טעון — אפשר לנסות שוב.', true);
+  xhr.onabort   = () => { if (it.status !== 'removed') fail('ההעלאה בוטלה.', true); };
+  const fd = new FormData();
+  fd.append('file', it.file);
+  xhr.send(fd);
+  uqRender();
+}
+
+function uqRetry(id) {
+  const it = _uq.find(i => i.id === id);
+  if (!it || it.status !== 'failed' || !it.retryable) return;
+  it.status = 'queued';                 // flips immediately: no double-click can start a second request
+  it.error = null;
+  uqRender(); uqPump();
+}
+function uqRemove(id) {
+  const it = _uq.find(i => i.id === id);
+  if (!it) return;
+  if (it.xhr) { const x = it.xhr; it.status = 'removed'; x.abort(); }
+  _uq = _uq.filter(i => i.id !== id);
+  uqRender(); uqPump();
+}
+function uqClearDone() {
+  _uq = _uq.filter(i => i.status !== 'completed');
+  uqRender();
+}
+let _uqJust = new Set();   // names handed over to the file list (flashed once)
+function uqHandOff() {
+  const names = new Set([..._recognized.map(f => f.name), ..._unrecognized.map(u => typeof u === 'string' ? u : u.name)]);
+  const gone = _uq.filter(i => i.status === 'completed' && names.has(i.name));
+  gone.forEach(i => _uqJust.add(i.name));
+  _uq = _uq.filter(i => !gone.includes(i));
+  uqRender();
+}
+function uqScheduleScan() {
+  clearTimeout(_uqScanTimer);
+  _uqScanTimer = setTimeout(() => {
+    if (_uq.some(i => i.status === 'queued' || i.status === 'uploading' || i.status === 'processing')) {
+      uqScheduleScan(); return;            // wait until the whole batch has settled
+    }
+    scanFiles();
+  }, 700);
+}
+
+function _uqPctOf(it) {
+  if (it.status === 'completed') return 100;
+  if (it.status === 'processing') return 100;
+  return it.size ? Math.min(99, Math.floor(it.loaded / it.size * 100)) : 0;
+}
+function _uqStatusTxt(it) {
+  switch (it.status) {
+    case 'queued':     return 'ממתין בתור';
+    case 'uploading':  return 'מעלה…';
+    case 'processing': return 'השרת שומר את הקובץ…';
+    case 'completed':  return '✓ הועלה';
+    case 'failed':     return '⚠ ההעלאה נעצרה';
+    case 'invalid':    return '⚠ לא תקין';
+    default:           return '';
+  }
+}
+function _uqItemHtml(it) {
+  const ext = (it.name.split('.').pop() || '').toUpperCase();
+  const pct = _uqPctOf(it);
+  const showPct = it.status !== 'queued' && it.status !== 'invalid';
+  const extra = it.status === 'uploading'
+    ? [it.speed ? _uqSize(it.speed) + '/שנ׳' : '', it.eta != null ? 'נותר ' + _uqDur(it.eta) : ''].filter(Boolean).join(' · ') : '';
+  const barCls = it.status === 'processing' ? 'uq-bar ind' : 'uq-bar';
+  const showBar = it.status !== 'invalid';
+  const icon = it.status === 'completed' ? '✓' : (it.status === 'failed' || it.status === 'invalid') ? '!' : '📄';
+  return `<div class="uq-ic" aria-hidden="true">${icon}</div>
+    <div><div class="uq-name" title="${esc(it.name)}">${esc(it.name)}</div>
+      <div class="uq-meta"><span class="uq-tag">${esc(ext)}</span><span>${_uqSize(it.size)}</span>
+        <span>${_uqStatusTxt(it)}</span>${extra ? `<span>${esc(extra)}</span>` : ''}</div></div>
+    <div class="uq-acts">${showPct ? `<span class="uq-pct">${pct}%</span>` : ''}
+      <button class="uq-x" onclick="uqRemove(${it.id})" aria-label="הסר ${esc(it.name)}" title="הסר">✕</button></div>
+    ${showBar ? `<div class="${barCls}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${esc(it.name)}"><div class="uq-fill" style="width:${pct}%"></div></div>` : ''}
+    ${it.error ? `<div class="uq-err" role="alert"><span>${esc(it.error)}</span>${
+      it.status === 'failed' && it.retryable ? `<button class="btn btn-primary" onclick="uqRetry(${it.id})">↻ נסה שוב</button>` : ''}</div>` : ''}`;
+}
+function uqRenderItem(it) {            // progress ticks update one card, not the whole list
+  const el = document.getElementById('uq-' + it.id);
+  if (!el) return uqRender();
+  if (el.dataset.st !== it.status) { el.dataset.st = it.status; el.innerHTML = _uqItemHtml(it); }
+  else {
+    const pct = _uqPctOf(it);
+    const f = el.querySelector('.uq-fill'), p = el.querySelector('.uq-pct'), m = el.querySelector('.uq-meta');
+    if (f) f.style.width = pct + '%';
+    if (p) p.textContent = pct + '%';
+    const b = el.querySelector('[role=progressbar]'); if (b) b.setAttribute('aria-valuenow', pct);
+    if (m) { const tmp = document.createElement('div'); tmp.innerHTML = _uqItemHtml(it); const nm = tmp.querySelector('.uq-meta'); if (nm) m.innerHTML = nm.innerHTML; }
+  }
+  uqSummary();
+}
+function uqSummary() {
+  const total = _uq.length;
+  const done = _uq.filter(i => i.status === 'completed').length;
+  const bad  = _uq.filter(i => i.status === 'failed' || i.status === 'invalid').length;
+  document.getElementById('uq-sum-txt').textContent =
+    `${done} מתוך ${total} קבצים הועלו` + (bad ? ` · ${bad} דורשים טיפול` : '');
+}
+function uqRender() {
+  const box = document.getElementById('uq');
+  box.classList.toggle('on', _uq.length > 0);
+  if (_uq.length) document.getElementById('sec-files').classList.remove('collapsed');  // show uploads even if the section was folded
+  document.getElementById('uq-list').innerHTML = _uq.map(it =>
+    `<div class="uq-card" id="uq-${it.id}" data-st="${it.status}">${_uqItemHtml(it)}</div>`).join('');
+  uqSummary();
 }
 
 // ── Drag & drop ────────────────────────────────────────────────
-function onDragOver(e) {
-  e.preventDefault();
-  document.getElementById('upload-zone').classList.add('drag-over');
+let _dragDepth = 0;
+function _uzSet(state) {                 // 'idle' | 'ok' | 'bad'
+  const z = document.getElementById('upload-zone');
+  z.classList.toggle('drag-over', state === 'ok');
+  z.classList.toggle('drag-bad', state === 'bad');
+  const L = document.getElementById('uz-lbl'), S = document.getElementById('uz-sub'), I = document.getElementById('uz-icon');
+  if (state === 'ok')       { I.textContent = '⬇'; L.textContent = 'שחרר כדי להתחיל להעלות'; }
+  else if (state === 'bad') { I.textContent = '🚫'; L.textContent = 'אפשר לגרור רק קבצים'; }
+  else { I.textContent = '📂'; L.textContent = 'גרור קבצים לכאן, או לחץ לבחירה'; }
+  if (state !== 'idle') S.textContent = state === 'ok' ? 'xls · xlsx · csv' : 'התוכן שנגרר אינו קובץ';
+  else S.textContent = 'תבניות נתמכות: Isra-Card, Isra-Card-2026, American-Express, Cal, BeinLeumi-Bank, Leumi-Max';
 }
+function _isFileDrag(e) {
+  const t = e.dataTransfer && e.dataTransfer.types;
+  return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0;
+}
+function onDragEnter(e) {
+  e.preventDefault(); _dragDepth++;
+  _uzSet(_isFileDrag(e) ? 'ok' : 'bad');
+}
+function onDragOver(e) { e.preventDefault(); }
 function onDragLeave(e) {
-  document.getElementById('upload-zone').classList.remove('drag-over');
+  _dragDepth = Math.max(0, _dragDepth - 1);
+  if (_dragDepth === 0) _uzSet('idle');   // depth counter: no flicker over child elements
 }
 function onDrop(e) {
-  e.preventDefault();
-  document.getElementById('upload-zone').classList.remove('drag-over');
+  e.preventDefault(); _dragDepth = 0; _uzSet('idle');
   const files = e.dataTransfer.files;
   if (files && files.length) handleFileUpload(files);
 }
@@ -1481,9 +1760,6 @@ async function loadDbFiles() {
     if (!data.ok) throw new Error(data.error || 'שגיאה');
     _dbFiles = data.files || [];
 
-    const totalTx = data.total_transactions || 0;
-    document.getElementById('db-stat-files').textContent = _dbFiles.length.toLocaleString('he-IL');
-    document.getElementById('db-stat-tx').textContent    = totalTx.toLocaleString('he-IL');
     document.getElementById('db-files-count').textContent = _dbFiles.length;
 
     // Build format counts & filter buttons
@@ -1505,10 +1781,10 @@ async function loadDbFiles() {
          </button>`
       ).join('');
 
-    document.getElementById('db-kpis').style.display      = '';
     document.getElementById('db-fmt-grid').style.display  = '';
     document.getElementById('db-search-row').style.display = '';
 
+    updateStats();
     renderDbTable();
   } catch (e) {
     _dbLoaded = false;  // allow retry — don't get stuck until a full page reload

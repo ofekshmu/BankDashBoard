@@ -1904,17 +1904,19 @@ body.bb-on #page-load-bar-wrap, body.bb-on #regen-progress-panel, body.bb-on .lo
 }
 .inv-tx-row {
   display: grid;
-  grid-template-columns: 8px auto 1fr auto;
+  grid-template-columns: 8px auto auto minmax(0, 1fr) auto;
   align-items: center; gap: 8px;
-  padding: 8px 10px; border-bottom: 1px solid #f0f0f5;
-  cursor: default; transition: background 0.15s;
+  padding: 8px 10px; margin-top: 4px; border-radius: 8px;
+  cursor: default; transition: filter 0.15s;
 }
-.inv-tx-row:hover { background: #f5f5f8; }
+.inv-tx-row:hover { filter: brightness(0.97); }
+.inv-tx-row.is-out { background: var(--c-neg-bg, #fbf1d3); --inv-ink: var(--c-neg, #8a6600); }
+.inv-tx-row.is-in  { background: var(--c-pos-bg, #dff3ef); --inv-ink: var(--c-pos, #146f62); }
+.inv-tx-tag  { color: var(--inv-ink); border: 1px solid currentColor; border-radius: 999px; padding: 0 8px; font-size: 0.8em; font-weight: 700; white-space: nowrap; }
 .inv-tx-dot  { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .inv-tx-meta { color: #9aa; white-space: nowrap; font-size: 0.88em; }
 .inv-tx-name { color: var(--c-alt, #2d3a5e); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.inv-tx-out  { color: var(--c-neg, #E8900C); font-weight: 700; white-space: nowrap; }
-.inv-tx-in   { color: var(--c-neg, #C8A000); font-weight: 700; white-space: nowrap; }
+.inv-tx-out, .inv-tx-in { color: var(--inv-ink); font-weight: 700; white-space: nowrap; direction: ltr; }
 /* Split / Revert modal */
 .split-modal-overlay {
   display: none; position: fixed; inset: 0;
@@ -6603,6 +6605,13 @@ fetch('/api/bills/suggestions').then(r => r.json()).then(d => {
   if (!_yyyy_mm) return;
 
   // ── Helpers ────────────────────────────────────────────────────────────
+  // A savings/investment row: the amount is always positive, `dir` says which way the money went.
+  function _invRowView(it) {
+    var out = it.dir === 'out';
+    var sum = Math.round(Math.abs(Number(it.amount || 0))).toLocaleString('he-IL');
+    return { dir: out ? 'out' : 'in', tag: out ? 'הפקדה' : 'משיכה', amount: (out ? '−₪' : '+₪') + sum };
+  }
+  // INV-ROW-END
   function _esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
@@ -6741,7 +6750,7 @@ fetch('/api/bills/suggestions').then(r => r.json()).then(d => {
         _kpiCard('הפקדה לחיסכון/השקעה', invOut, false, false, '#D4A017', '', '',
           invOut !== 0 ? '#D4A017' : null) +
         _kpiCard('משיכה מחסכון', invIn, true, false,
-          invIn === 0 ? '#bbb' : '#E8900C', '', invIn === 0 ? 'kpi-dimmed' : '', invIn === 0 ? '#b0b5c1' : '') +
+          invIn === 0 ? '#bbb' : '#1E9D8B', '', invIn === 0 ? 'kpi-dimmed' : '', invIn === 0 ? '#b0b5c1' : '') +
       '</div>';
 
     if (kr2) kr2.innerHTML = '';
@@ -7073,7 +7082,7 @@ fetch('/api/bills/suggestions').then(r => r.json()).then(d => {
         if (totalIn > 0) {
           invLabels.push('משיכה מחסכון');
           invVals.push(totalIn);
-          invColors.push('#E8900C');
+          invColors.push('#1E9D8B');
         }
         requestAnimationFrame(function() {
           _destroyChart('chart-investments-bar');
@@ -7122,8 +7131,12 @@ fetch('/api/bills/suggestions').then(r => r.json()).then(d => {
           var ul = document.createElement('ul');
           ul.className = 'inv-tx-list';
           invItems.forEach(function(it) {
+            var view = _invRowView(it);
             var li = document.createElement('li');
-            li.className = 'inv-tx-row';
+            li.className = 'inv-tx-row is-' + view.dir;
+            var tagEl = document.createElement('span');
+            tagEl.className = 'inv-tx-tag';
+            tagEl.textContent = view.tag;
             var dot = document.createElement('span');
             dot.className = 'inv-tx-dot';
             var clr = (it.table === 'BankTransactions') ? (cardColors['Bank'] || '#1e2a4a') : (cardColors[String(it.card)] || '#aaa');
@@ -7137,12 +7150,10 @@ fetch('/api/bills/suggestions').then(r => r.json()).then(d => {
             var name = document.createElement('span');
             name.className = 'inv-tx-name';
             name.textContent = it.name || '';
-            var absAmt = Math.abs(Number(it.amount || 0));
-            var isOut  = Number(it.amount || 0) < 0;
             var amt = document.createElement('span');
-            amt.className = isOut ? 'inv-tx-out' : 'inv-tx-in';
-            amt.textContent = absAmt.toLocaleString('he-IL', {minimumFractionDigits: 0, maximumFractionDigits: 0}) + ' ₪';
-            li.appendChild(dot); li.appendChild(meta); li.appendChild(name); li.appendChild(amt);
+            amt.className = 'inv-tx-' + view.dir;
+            amt.textContent = view.amount;
+            li.appendChild(dot); li.appendChild(tagEl); li.appendChild(meta); li.appendChild(name); li.appendChild(amt);
             ul.appendChild(li);
           });
           invCard.appendChild(ul);
@@ -8206,12 +8217,12 @@ fetch('/api/bills/suggestions').then(r => r.json()).then(d => {
       var body = document.createElement('div');
       var lbl = document.createElement('span');
       lbl.className = 'org-missing-label';
-      lbl.textContent = _esc(a.title);
+      lbl.textContent = a.title;
       body.appendChild(lbl);
       if (a.message) {
         var detail = document.createElement('div');
         detail.className = 'org-missing-detail';
-        detail.textContent = _esc(a.message);
+        detail.textContent = a.message;
         body.appendChild(detail);
       }
       row.appendChild(icon); row.appendChild(body);

@@ -219,6 +219,8 @@ class DataBase:
     __account_settings_ready = False
     __housing_projects_ready = False
     __housing_info_ready = False
+    __categories_ready = False
+    __auto_tag_rules_ready = False
     __file_update_ready = False
     __bootstrap_lock = threading.Lock()
     __tables_bootstrapped = False
@@ -1930,7 +1932,10 @@ class DataBase:
               AND ({name_conditions})
         """, params)
         count = self.cursor.rowcount
-        self.commit_changes()
+        if count:
+            self.commit_changes()
+        else:
+            self.connection.commit()    # runs on every AppManager(): nothing tagged, so no page is stale
         return count
 
     @validate_table_name
@@ -2613,9 +2618,10 @@ class DataBase:
         """
         The function receives 2 categories, an existing category to change
         and another category (could be a new category or an existing one) to change to.
-        Updates every table that stores a Category value. Returns a dict of
-        {table_name: rows_affected} and also logs it, same as before.
+        Updates every table that stores a Category value, and the category list itself (in the same
+        transaction). Returns a dict of {table_name: rows_affected} and also logs it, same as before.
         """
+        self.ensure_categories_table()      # it commits, so it runs before the updates
         counts = {}
         for table_name in ['BankTransactions', 'CardTransactions', 'CashTransactions', 'TransactionSplits']:
 
@@ -2632,6 +2638,12 @@ class DataBase:
         if self._table_exists('housingprojects'):
             self.cursor.execute("UPDATE HousingProjects SET Tx_Category = %s WHERE Tx_Category = %s", (to, frm))
             counts['HousingProjects'] = self.cursor.rowcount
+        # the list: merging into a listed category drops the old name, a rename keeps its place
+        if frm != to:
+            if self.cursor.execute("SELECT 1 FROM Categories WHERE Name = %s", (to,)).fetchone():
+                self.cursor.execute("DELETE FROM Categories WHERE Name = %s", (frm,))
+            else:
+                self.cursor.execute("UPDATE Categories SET Name = %s WHERE Name = %s", (to, frm))
         return counts
     
     def delete_transactions(self, ids: Tuple[list[str], str]):
@@ -2689,12 +2701,17 @@ class DataBase:
 # ----------------------------------------------------------------------
 
     def commit_changes(self) -> None:
+        """Commit, and mark every generated monthly page stale."""
         self.connection.commit()
         try:
             import page_status as _ps
             _ps.mark_db_changed()
         except Exception:
             pass
+
+    def commit_without_stale_mark(self) -> None:
+        """Commit a write that no monthly page shows (bills, timeline, account balances)."""
+        self.connection.commit()
 
     def get_monthly_bank_balances(self, from_date: datetime = None) -> pd.DataFrame:
         """
@@ -4049,7 +4066,10 @@ class DataBase:
         self.cursor.execute(
             f"UPDATE HousingProjects SET {sets}, Updated_At = CURRENT_TIMESTAMP WHERE ProjectKey = %s",
             list(fields.values()) + [key])
-        self.connection.commit()
+        if 'tx_category' in fields:     # the only setting the monthly pages use (which payments are investments)
+            self.commit_changes()
+        else:
+            self.connection.commit()
 
     def get_housing_tx_kinds(self, key: str) -> dict:
         """{transaction key: kind} the user chose for the project's payments."""
@@ -4082,21 +4102,106 @@ class DataBase:
         self.connection.commit()
         return bool(row and row[0])
 
+    def ensure_categories_table(self) -> None:
+        """Create Categories (the names the tagger offers, in order) if absent, seeding it once from
+        categories.json. The list lives here because that file is read-only on the deployed server."""
+        if DataBase.__categories_ready:
+            return
+        if self.cursor.execute("SELECT to_regclass('Categories')").fetchone()[0] is None:
+            import json
+            from Constants import Paths
+            with open(Paths.CATEGORY_JSON, encoding='utf-8-sig') as f:
+                seed = json.load(f)      # read first: an unreadable file must not leave an empty table
+            self.cursor.execute(
+                "CREATE TABLE IF NOT EXISTS Categories (Name TEXT PRIMARY KEY, Position INTEGER NOT NULL)")
+            for name in seed:
+                self._insert_category(name)
+        self.connection.commit()
+        DataBase.__categories_ready = True
+
+    def _insert_category(self, name: str) -> bool:
+        """Put `name` at the end of the list; False when it is already there. The caller commits."""
+        self.cursor.execute("""
+            INSERT INTO Categories (Name, Position)
+            SELECT %s, COALESCE(MAX(Position), 0) + 1 FROM Categories WHERE TRUE
+            ON CONFLICT (Name) DO NOTHING
+        """, (name,))
+        return self.cursor.rowcount > 0
+
+    def get_categories(self) -> list:
+        """The category names, oldest first."""
+        self.ensure_categories_table()
+        rows = self.cursor.execute("SELECT Name FROM Categories ORDER BY Position, Name").fetchall()
+        self.connection.commit()
+        return [r[0] for r in rows]
+
+    def add_category(self, name: str) -> bool:
+        """Add `name` to the list; False when it already exists."""
+        self.ensure_categories_table()
+        added = self._insert_category(name)
+        self.connection.commit()
+        return added
+
     def canonical_category(self, name: str) -> str:
-        """`name` spelled as the category is in categories.json ("MONA" -> "Mona"); unchanged when there is
+        """`name` spelled as the category is in the list ("MONA" -> "Mona"); unchanged when there is
         no such category. Transactions are matched on the exact spelling, so a project must use that one."""
-        import json
-        from Constants import Paths
-        try:
-            with open(Paths.CATEGORY_JSON, encoding='utf-8') as f:
-                categories = json.load(f)
-        except (OSError, ValueError):
-            return name
         wanted = name.strip().casefold()
-        for c in categories if isinstance(categories, list) else []:
-            if isinstance(c, str) and c.strip().casefold() == wanted:
+        for c in self.get_categories():
+            if c.strip().casefold() == wanted:
                 return c
         return name
+
+    def ensure_auto_tag_rules_table(self) -> None:
+        """Create AutoTagRules (business name -> category, 'No Match', or NULL = not decided) if absent,
+        seeding it once from auto_tagger.json. The rules live here because that file is read-only on the
+        deployed server."""
+        if DataBase.__auto_tag_rules_ready:
+            return
+        if self.cursor.execute("SELECT to_regclass('AutoTagRules')").fetchone()[0] is None:
+            import json
+            from Constants import Paths
+            with open(Paths.AUTO_TAGGER_JSON, encoding='utf-8-sig') as f:
+                seed = list(json.load(f).items())      # read first: an unreadable file must not leave an empty table
+            self.cursor.execute("CREATE TABLE IF NOT EXISTS AutoTagRules (Name TEXT PRIMARY KEY, Category TEXT)")
+            for start in range(0, len(seed), 500):     # many rows per statement: one round trip per rule is too slow
+                chunk = seed[start:start + 500]
+                self.cursor.execute(
+                    f"INSERT INTO AutoTagRules (Name, Category) VALUES {', '.join(['(%s, %s)'] * len(chunk))} "
+                    "ON CONFLICT (Name) DO NOTHING",
+                    tuple(value for rule in chunk for value in rule))
+        self.connection.commit()
+        DataBase.__auto_tag_rules_ready = True
+
+    def get_auto_tag_rules(self) -> dict:
+        """Every rule as {name: category / 'No Match' / None}."""
+        self.ensure_auto_tag_rules_table()
+        rows = self.cursor.execute("SELECT Name, Category FROM AutoTagRules ORDER BY Name").fetchall()
+        self.connection.commit()
+        return {r[0]: r[1] for r in rows}
+
+    def find_auto_tag_rule(self, name: str) -> tuple:
+        """(exists, rule) for one name: a null rule is (True, None), no rule at all is (False, None)."""
+        self.ensure_auto_tag_rules_table()
+        row = self.cursor.execute("SELECT Category FROM AutoTagRules WHERE Name = %s", (name,)).fetchone()
+        self.connection.commit()
+        return (True, row[0]) if row else (False, None)
+
+    def set_auto_tag_rule(self, name: str, rule) -> None:
+        """Add or replace the rule of `name`."""
+        self.ensure_auto_tag_rules_table()
+        self.cursor.execute("""
+            INSERT INTO AutoTagRules (Name, Category) VALUES (%s, %s)
+            ON CONFLICT (Name) DO UPDATE SET Category = EXCLUDED.Category
+        """, (name, rule))
+        self.connection.commit()
+
+    def redirect_auto_tag_rules(self, frm: str, to: str) -> int:
+        """Point every rule of category `frm` at `to` (a category rename or merge); returns how many."""
+        self.ensure_auto_tag_rules_table()
+        self.cursor.execute("UPDATE AutoTagRules SET Category = %s WHERE Category = %s", (to, frm))
+        count = self.cursor.rowcount
+        self.connection.commit()
+        return count
 
     def get_project_transactions(self, category: str) -> list:
         """Bank and card payments tagged `category` (splits applied), oldest first, as dicts:
@@ -4624,7 +4729,7 @@ class DataBase:
             f"UPDATE {table} SET Category=%s, Reserved=%s, Tagged_At=CURRENT_TIMESTAMP WHERE ID=%s",
             (category, reserved, int(id_))
         )
-        self.connection.commit()
+        self.commit_changes()
 
     def remap_auto_tagged(self, name: str, new_category: str) -> int:
         updated = 0
@@ -4634,7 +4739,10 @@ class DataBase:
                 (new_category, name)
             )
             updated += self.cursor.rowcount
-        self.connection.commit()
+        if updated:
+            self.commit_changes()
+        else:
+            self.connection.commit()
         return updated
 
     def get_splits_for_transaction(self, table: str, tx_id: int) -> list:
@@ -4661,7 +4769,4 @@ class DataBase:
             (table, int(tx_id))
         )
         return self.cursor.rowcount
-
-    def commit_changes(self) -> None:
-        self.connection.commit()
 

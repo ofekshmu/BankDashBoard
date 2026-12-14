@@ -6,10 +6,21 @@
 /* --- Google Fonts --- */
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Syne:wght@600;700;800&display=swap');
 
+/* --- Hebrew fallback --- */
+/* IBM Plex Sans has no Hebrew, and Segoe UI's "Black" weight has none either, so Hebrew at 800/900
+   fell through to a serif font on Windows. This family stops at Bold; elsewhere local() finds
+   nothing and the stack goes on as before. */
+@font-face { font-family: 'Hebrew UI'; font-weight: 100 500; unicode-range: U+0590-05FF, U+FB1D-FB4F;
+             src: local('Segoe UI'), local('SegoeUI'); }
+@font-face { font-family: 'Hebrew UI'; font-weight: 600 600; unicode-range: U+0590-05FF, U+FB1D-FB4F;
+             src: local('Segoe UI Semibold'), local('SegoeUI-Semibold'); }
+@font-face { font-family: 'Hebrew UI'; font-weight: 700 900; unicode-range: U+0590-05FF, U+FB1D-FB4F;
+             src: local('Segoe UI Bold'), local('SegoeUI-Bold'); }
+
 /* --- Design Tokens --- */
 :root {
   /* Typography */
-  --font-body:    'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-body:    'IBM Plex Sans', 'Hebrew UI', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
   --font-mono:    'JetBrains Mono', 'SF Mono', 'Fira Code', 'Courier New', monospace;
   --font-display: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
 

@@ -80,7 +80,7 @@ _housing_cache: dict = {}       # {'ts': float, 'data': dict} in-memory cache fo
 # cache file could never advance past whatever snapshot happened to be
 # committed to git, permanently masking real account updates that had
 # already saved correctly to the database. Redirect to /tmp on Vercel, same
-# fix already applied to _AT_PATH / _CATEGORIES_JSON_PATH / _DB_PATH. A cold
+# fix already applied to _DB_PATH. A cold
 # instance with no /tmp copy yet now falls through to a fresh DB read
 # instead of silently serving a stale bundled file.
 _ACCOUNTS_JSON = '/tmp/accounts_data.json' if os.getenv('VERCEL') \
@@ -2028,7 +2028,7 @@ if os.getenv('VERCEL'):
     import shutil as _shutil
     _TMP_PERSONAL = '/tmp/personal information'
     os.makedirs(_TMP_PERSONAL, exist_ok=True)
-    for _fname in ('personal_config.json', 'categories.json', 'auto_tagger.json', 'currency.json'):
+    for _fname in ('personal_config.json', 'currency.json'):
         _src = os.path.join(_PROJECT_DIR, 'personal information', _fname)
         _dst = os.path.join(_TMP_PERSONAL, _fname)
         if os.path.exists(_src) and not os.path.exists(_dst):
@@ -2036,8 +2036,6 @@ if os.getenv('VERCEL'):
     # Patch Constants.Paths so every module reads/writes the /tmp copies.
     from Constants import Paths as _Paths
     _Paths.PERSONAL_CONFIG  = os.path.join(_TMP_PERSONAL, 'personal_config.json')
-    _Paths.CATEGORY_JSON    = os.path.join(_TMP_PERSONAL, 'categories.json')
-    _Paths.AUTO_TAGGER_JSON = os.path.join(_TMP_PERSONAL, 'auto_tagger.json')
     _Paths.Currency_JSON    = os.path.join(_TMP_PERSONAL, 'currency.json')
     # Redirect all generated-HTML output dirs to /tmp (project dir is read-only).
     GENERAL_ANALYSIS_DIR  = '/tmp/general_analysis'
@@ -2794,9 +2792,11 @@ def cash_reconcile():
             )
             created += 1
             details.append({'currency': code, 'gap': gap})
-        db.commit_changes()
         if created:
+            db.commit_changes()
             _invalidate_cash_cache()
+        else:
+            db.commit_without_stale_mark()
         return jsonify({'ok': True, 'created': created, 'details': details})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -4445,7 +4445,7 @@ def tagger_high_value():
 
 @app.route('/api/tagger/auto-tag', methods=['POST'])
 def tagger_auto_tag():
-    """Manually trigger the same auto_tagger.json rule pass that normally runs
+    """Manually trigger the same auto-tag rule pass that normally runs
     after a file import, and report back what (if anything) got tagged."""
     from src_utils.utils import utils as _utils
     try:
@@ -4455,33 +4455,6 @@ def tagger_auto_tag():
         import traceback
         print(f'[tagger] auto-tag pass failed: {e}\n{traceback.format_exc()}')
         return jsonify({'ok': False, 'error': str(e)})
-
-
-# The project dir is read-only on Vercel (/var/task) — writes must go to the
-# /tmp copy set up earlier (see the `if os.getenv('VERCEL')` block above),
-# same as _Paths.AUTO_TAGGER_JSON. Writing to the raw project-dir path here
-# raised "OSError: [Errno 30] Read-only file system" on every tag-all-by-name
-# / save-rule / remap call in production — the single-transaction tag it
-# follows had already committed by then, so the DB write silently succeeded
-# while the request still came back as a failure.
-_AT_PATH = os.path.join(_TMP_PERSONAL, 'auto_tagger.json') if os.getenv('VERCEL') \
-    else os.path.join(_PROJECT_DIR, 'personal information', 'auto_tagger.json')
-
-# Same read-only-on-Vercel reasoning as _AT_PATH above, for categories.json.
-_CATEGORIES_JSON_PATH = os.path.join(_TMP_PERSONAL, 'categories.json') if os.getenv('VERCEL') \
-    else os.path.join(_PROJECT_DIR, 'personal information', 'categories.json')
-
-def _read_at() -> dict:
-    import json as _j
-    if os.path.exists(_AT_PATH):
-        with open(_AT_PATH, encoding='utf-8-sig') as _f:
-            return _j.load(_f)
-    return {}
-
-def _write_at(d: dict):
-    import json as _j
-    with open(_AT_PATH, 'w', encoding='utf-8') as _f:
-        _j.dump(d, _f, ensure_ascii=False)
 
 
 def _apply_tag_kind(db, table, tx_id, category, kind, explicit=True):
@@ -4535,7 +4508,7 @@ def tagger_tag():
 
 @app.route('/api/tagger/tag-all-by-name', methods=['POST'])
 def tagger_tag_all_by_name():
-    """Tag every untagged transaction matching name (across both tables) and save json rule."""
+    """Tag every untagged transaction matching name (across both tables) and save the auto-tag rule."""
     from database import DataBase
     body = request.get_json() or {}
     name = (body.get('name') or '').strip()
@@ -4551,10 +4524,7 @@ def tagger_tag_all_by_name():
                 db.set_category_ui(row['table_name'], row['id'], cat, is_auto=False)
                 _apply_tag_kind(db, row['table_name'], row['id'], cat, body.get('kind'), explicit='kind' in body)
                 count += 1
-        # Save rule to auto_tagger.json
-        at = _read_at()
-        at[name] = cat
-        _write_at(at)
+        db.set_auto_tag_rule(name, cat)
         return jsonify({'ok': True, 'tagged': count})
     except Exception as e:
         import traceback
@@ -4564,14 +4534,13 @@ def tagger_tag_all_by_name():
 
 @app.route('/api/tagger/name-rule')
 def tagger_name_rule():
-    """Return the auto_tagger.json entry for a given name."""
+    """Return the auto-tag rule of a given name."""
     name = (request.args.get('name') or '').strip()
     if not name:
         return jsonify({'ok': False, 'error': 'missing name'})
     try:
-        at     = _read_at()
-        in_dict = name in at
-        rule   = at.get(name)          # None / "No Match" / category string
+        from database import DataBase
+        in_dict, rule = DataBase().find_auto_tag_rule(name)   # rule: None / "No Match" / category string
         return jsonify({'ok': True, 'in_dict': in_dict, 'rule': rule})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -4579,16 +4548,15 @@ def tagger_name_rule():
 
 @app.route('/api/tagger/save-rule', methods=['POST'])
 def tagger_save_rule():
-    """Force-save a name→rule pair to auto_tagger.json (rule = category or 'No Match')."""
+    """Force-save a name→rule pair (rule = category or 'No Match')."""
     body = request.get_json() or {}
     name = (body.get('name') or '').strip()
     rule = body.get('rule')           # None / "No Match" / category string
     if not name:
         return jsonify({'ok': False, 'error': 'missing name'})
     try:
-        at = _read_at()
-        at[name] = rule
-        _write_at(at)
+        from database import DataBase
+        DataBase().set_auto_tag_rule(name, rule)
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -4596,15 +4564,11 @@ def tagger_save_rule():
 
 @app.route('/api/tagger/categories')
 def tagger_categories():
-    import json as _json
     try:
-        cats_path = _CATEGORIES_JSON_PATH
-        with open(cats_path, encoding='utf-8-sig') as f:
-            cats = _json.load(f)
-        db = None
+        from database import DataBase
+        db = DataBase()
+        cats = db.get_categories()
         try:
-            from database import DataBase
-            db = DataBase()
             usage = db.count_category_usages()
         except Exception:
             usage = {}
@@ -4633,20 +4597,14 @@ def tagger_card_colors():
 
 @app.route('/api/tagger/categories/add', methods=['POST'])
 def tagger_categories_add():
-    import json as _json
+    from database import DataBase
     body = request.get_json() or {}
     name = (body.get('name') or '').strip()
     if not name:
         return jsonify({'ok': False, 'error': 'missing name'})
     try:
-        cats_path = _CATEGORIES_JSON_PATH
-        with open(cats_path, encoding='utf-8-sig') as f:
-            cats = _json.load(f)
-        if name in cats:
+        if not DataBase().add_category(name):
             return jsonify({'ok': False, 'error': 'category already exists'})
-        cats.append(name)
-        with open(cats_path, 'w', encoding='utf-8') as f:
-            _json.dump(cats, f, ensure_ascii=False, indent=2)
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -4668,10 +4626,9 @@ def _reserved_categories():
 
 def _merge_categories(frm, into):
     """Fold category `frm` into the existing category `into`: every transaction, split and housing-project tag
-    moves to `into`, auto-tag rules pointing at `frm` are redirected, `frm` leaves categories.json and its
+    moves to `into`, auto-tag rules pointing at `frm` are redirected, `frm` leaves the category list and its
     cached analysis page is dropped. Returns {'counts', 'rules_remapped'}; raises ValueError with a Hebrew
     message when the merge is not allowed."""
-    import json as _json
     from database import DataBase
 
     frm, into = (frm or '').strip(), (into or '').strip()
@@ -4682,27 +4639,16 @@ def _merge_categories(frm, into):
     reserved = _reserved_categories()
     if frm in reserved or into in reserved:
         raise ValueError('לא ניתן לאחד קטגוריה שמורה')
-    with open(_CATEGORIES_JSON_PATH, encoding='utf-8-sig') as f:
-        cats = _json.load(f)
+    db = DataBase()
+    cats = db.get_categories()
     if frm not in cats or into not in cats:
         raise ValueError('אחת הקטגוריות לא נמצאה')
     old_slug = _build_slug_map(cats, 'cat').get(frm) or _make_slug('cat', frm)
 
-    db = DataBase()
     counts = db.replace_category(frm=frm, to=into)
     db.commit_changes()
 
-    with open(_CATEGORIES_JSON_PATH, 'w', encoding='utf-8') as f:
-        _json.dump([c for c in cats if c != frm], f, ensure_ascii=False, indent=2)
-
-    at = _read_at()
-    remapped = 0
-    for rule_name, rule_cat in list(at.items()):
-        if rule_cat == frm:
-            at[rule_name] = into
-            remapped += 1
-    if remapped:
-        _write_at(at)
+    remapped = db.redirect_auto_tag_rules(frm, into)
 
     for ext in ('.html', '.manifest.json'):
         stale = os.path.join(CATEGORY_ANALYSIS_DIR, old_slug + ext)
@@ -4732,13 +4678,12 @@ def tagger_categories_merge():
 
 @app.route('/api/tagger/categories/rename', methods=['POST'])
 def tagger_categories_rename():
-    """Rename a category everywhere: every transaction table, categories.json,
-    any auto_tagger.json rule pointing at it, and the stale cached analysis
+    """Rename a category everywhere: every transaction table, the category list,
+    any auto-tag rule pointing at it, and the stale cached analysis
     page for its old slug. Reserved category names the app's own logic
     depends on (NotCategorized, credit-card-charge, investment, withdrawal,
     excluded, filler) can't be renamed — doing so would silently break the
     string comparisons that drive that logic elsewhere in the app."""
-    import json as _json
     from Constants import ReservedNames, INVESTMENT_CATEGORY
     from database import DataBase
 
@@ -4762,10 +4707,8 @@ def tagger_categories_rename():
     if old in RESERVED or new in RESERVED:
         return jsonify({'ok': False, 'error': 'לא ניתן לשנות שם לקטגוריה זו'})
 
-    cats_path = _CATEGORIES_JSON_PATH
     try:
-        with open(cats_path, encoding='utf-8-sig') as f:
-            cats = _json.load(f)
+        cats = DataBase().get_categories()
         if old not in cats:
             return jsonify({'ok': False, 'error': 'הקטגוריה לא נמצאה'})
         if new in cats:
@@ -4776,26 +4719,14 @@ def tagger_categories_rename():
         # still resolves to the exact cached file that's actually on disk.
         old_slug = _build_slug_map(cats, 'cat').get(old) or _make_slug('cat', old)
 
-        # 1. Every table that stores a Category value.
+        # 1. Every table that stores a Category value, and the category list.
         counts = DataBase().replace_category(frm=old, to=new)
         DataBase().commit_changes()
 
-        # 2. Master category list.
-        cats = [new if c == old else c for c in cats]
-        with open(cats_path, 'w', encoding='utf-8') as f:
-            _json.dump(cats, f, ensure_ascii=False, indent=2)
+        # 2. Auto-tag rules pointing at the old name.
+        remapped_rules = DataBase().redirect_auto_tag_rules(old, new)
 
-        # 3. Auto-tag rules pointing at the old name.
-        at = _read_at()
-        remapped_rules = 0
-        for rule_name, rule_cat in list(at.items()):
-            if rule_cat == old:
-                at[rule_name] = new
-                remapped_rules += 1
-        if remapped_rules:
-            _write_at(at)
-
-        # 4. Stale cached analysis page for the old name/slug.
+        # 3. Stale cached analysis page for the old name/slug.
         for ext in ('.html', '.manifest.json'):
             stale = os.path.join(CATEGORY_ANALYSIS_DIR, old_slug + ext)
             try:
@@ -4804,7 +4735,7 @@ def tagger_categories_rename():
             except Exception:
                 pass
 
-        # 5. Cached monthly/global payloads still keyed by the old name.
+        # 4. Cached monthly/global payloads still keyed by the old name.
         _monthly_data_cache.clear()
         _global_data_cache.clear()
 
@@ -4817,12 +4748,12 @@ def tagger_categories_rename():
 
 @app.route('/api/tagger/rules')
 def tagger_rules():
-    """Return all auto_tagger.json entries that map to a real category (not null/No Match),
+    """Return all auto-tag rules that map to a real category (not null/No Match),
     with count of auto-tagged transactions per name."""
     from database import DataBase
     try:
-        at    = _read_at()
         db    = DataBase()
+        at    = db.get_auto_tag_rules()
         usage = db.count_auto_tagged_per_name()
         rules = [
             {'name': name, 'category': cat, 'count': usage.get(name, 0)}
@@ -4837,23 +4768,17 @@ def tagger_rules():
 
 @app.route('/api/tagger/rules/remap', methods=['POST'])
 def tagger_rules_remap():
-    """Change category for a business-name rule: update auto_tagger.json + all auto-tagged rows."""
-    import json as _json
+    """Change category for a business-name rule: update the rule + all auto-tagged rows."""
     from database import DataBase
     body    = request.get_json() or {}
     name    = (body.get('name')         or '').strip()
     new_cat = (body.get('new_category') or '').strip()
     if not name or not new_cat:
         return jsonify({'ok': False, 'error': 'missing fields'})
-    cats_path = _CATEGORIES_JSON_PATH
     try:
-        with open(cats_path, encoding='utf-8-sig') as f:
-            cats = _json.load(f)
-        if new_cat not in cats:
+        if new_cat not in DataBase().get_categories():
             return jsonify({'ok': False, 'error': 'category not found'})
-        at = _read_at()
-        at[name] = new_cat
-        _write_at(at)
+        DataBase().set_auto_tag_rule(name, new_cat)
         updated = DataBase().remap_auto_tagged(name, new_cat)
         return jsonify({'ok': True, 'updated': updated})
     except Exception as e:
@@ -5426,7 +5351,7 @@ def api_bills_types():
             return jsonify({'ok': False, 'error': 'Name required'})
         group = (body.get('group') or '').strip()
         tid = db.add_bill_type(name, color, group)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True, 'id': tid})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5445,10 +5370,10 @@ def api_bills_type(type_id):
             if not name:
                 return jsonify({'ok': False, 'error': 'Name required'})
             db.update_bill_type(type_id, name, color, group)
-            db.commit_changes()
+            db.commit_without_stale_mark()
             return jsonify({'ok': True})
         db.delete_bill_type(type_id)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5485,7 +5410,7 @@ def api_bills_entries():
         if eid is None:
             # A concurrent request already created an entry for this exact span.
             return jsonify({'ok': False, 'error': 'רשומה עם אותו טווח חודשים כבר קיימת'})
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True, 'id': eid})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5501,7 +5426,7 @@ def api_bills_entry(entry_id):
     if request.method == 'DELETE':
         try:
             db.delete_bill_entry(entry_id)
-            db.commit_changes()
+            db.commit_without_stale_mark()
             return jsonify({'ok': True})
         except Exception as e:
             return jsonify({'ok': False, 'error': str(e)})
@@ -5559,7 +5484,7 @@ def api_bills_entry(entry_id):
             secondary_transaction_table = sec_table,
             secondary_transaction_id    = sec_id,
         )
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5623,7 +5548,7 @@ def api_timeline_categories():
         key = 'cat_' + _secrets.token_hex(4)
         color = _tl_next_color(db)
         db.add_timeline_category(key, label, color)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True, 'key': key, 'color': color})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5640,7 +5565,7 @@ def api_timeline_category_delete(key):
         if not db.timeline_category_exists(key):
             return jsonify({'ok': False, 'error': 'קטגוריה לא נמצאה'})
         db.delete_timeline_category(key)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5655,7 +5580,7 @@ def api_timeline_category_restore(key):
         if not db.timeline_category_exists(key, active_only=False):
             return jsonify({'ok': False, 'error': 'קטגוריה לא נמצאה'})
         db.restore_timeline_category(key)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5680,7 +5605,7 @@ def api_timeline_event_restore(event_id):
         db = DataBase()
         db.ensure_timeline_tables()
         db.restore_timeline_event(event_id)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5714,7 +5639,7 @@ def api_timeline_events():
         if not category:
             category = 'general'
         eid = db.add_timeline_event(name, date, desc, color, category)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True, 'id': eid})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5742,10 +5667,10 @@ def api_timeline_event(event_id):
             if not category:
                 category = 'general'
             db.update_timeline_event(event_id, name, date, desc, color, category)
-            db.commit_changes()
+            db.commit_without_stale_mark()
             return jsonify({'ok': True})
         db.delete_timeline_event(event_id)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5764,7 +5689,7 @@ def api_timeline_event_add_transaction(event_id):
         if table not in ('BankTransactions', 'CardTransactions') or tx_id is None:
             return jsonify({'ok': False, 'error': 'Invalid transaction reference'})
         link_id = db.add_timeline_link(event_id, table, int(tx_id), note)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True, 'link_id': link_id})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5778,10 +5703,10 @@ def api_timeline_event_transaction(event_id, link_id):
         if request.method == 'PUT':
             body = request.get_json(force=True) or {}
             db.update_timeline_link_note(link_id, (body.get('note') or '').strip())
-            db.commit_changes()
+            db.commit_without_stale_mark()
             return jsonify({'ok': True})
         db.delete_timeline_link(link_id)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})
@@ -5875,7 +5800,7 @@ def api_bills_suggestions_dismiss():
     try:
         db = DataBase()
         db.dismiss_bill_suggestion(name)
-        db.commit_changes()
+        db.commit_without_stale_mark()
         return jsonify({'ok': True})
     except Exception as e:
         return jsonify({'ok': False, 'error': str(e)})

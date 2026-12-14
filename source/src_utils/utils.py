@@ -2760,12 +2760,12 @@ document.addEventListener('DOMContentLoaded', function() {
     @staticmethod
     def get_saved_categories(add_options: bool = False, sort: bool = True) -> list[str]:
         """
-        returns the categories stored on the local config json
-        in the path specified in CATE_JSON_PATH.
+        returns the categories stored in the database.
         The following options: ["「Create a new category」", "「Skip」", "「Back to menu」"]
         can be added to the list using the function argument @add_options.
         """
-        cat_lst = json.load(open(Paths.CATEGORY_JSON, encoding='utf-8'))
+        from database import DataBase
+        cat_lst = DataBase().get_categories()
         if sort:
             cat_lst = sorted(cat_lst)
         if add_options:
@@ -2773,21 +2773,10 @@ document.addEventListener('DOMContentLoaded', function() {
         return cat_lst
 
     @staticmethod
-    def update_categories_file(data: list, append: bool = True) -> None:
-        """
-        The function will write/append new category data to the category json file.
-        """
-        if append:
-            old_data = utils.get_saved_categories(sort=False)
-            json.dump(old_data + data, open(Paths.CATEGORY_JSON, "w", encoding='utf-8'))
-        else:
-            json.dump(data, open(Paths.CATEGORY_JSON, "w", encoding='utf-8'))
-
-    @staticmethod
     def handle_categories() -> Tuple[str, str]:
         """
         The function returns a category name and its description as entered by the user.
-        The categories are read from a json file and displayed with 3 adittional options.
+        The categories are read from the database and displayed with 3 adittional options.
         """
         # utils.log("Choose one of the existsing categories:")
         options = utils.get_saved_categories(add_options=True)
@@ -2835,7 +2824,8 @@ document.addEventListener('DOMContentLoaded', function() {
                 utils.log("Are you sure?\n1-> Yes\n2-> No")
                 x = input()
                 if x == "1":
-                    json.dump(utils.get_saved_categories() + [cat], open(Paths.CATEGORY_JSON, "w", encoding='utf-8'))
+                    from database import DataBase
+                    DataBase().add_category(cat)
                     return cat, description
                 else:
                     utils.log("Please Try again...", "system")
@@ -4907,64 +4897,55 @@ function restartServer(btn){{
     @staticmethod
     def auto_tagger(name: str, category: str = None) -> str:
         """
-        Read or update the auto-tag rule for a business name in the JSON config.
+        Read or update the auto-tag rule for a business name (the AutoTagRules table).
 
         The name is matched after stripping surrounding whitespace, so lookups
         stay in sync with the web tagger endpoints (which also strip the name).
 
         category is None  -> READ ONLY. Returns the rule currently associated
             with the name (a category string, "No Match", or None when the name
-            has no rule / an unresolved rule). It never creates an entry and
-            never writes the file. A lookup must have no side effects: the
-            previous behaviour stamped every looked-up-but-unknown name into the
-            file as ``name: null``, so a single auto-tag pass would fill the
-            config with dead null rules for every still-untagged transaction.
+            has no rule / an unresolved rule). It never creates an entry. A
+            lookup must have no side effects: the previous behaviour stamped
+            every looked-up-but-unknown name as ``name: null``, so a single
+            auto-tag pass would fill the rules with dead null rules for every
+            still-untagged transaction.
 
         category given    -> upserts name -> category and returns the rule in
             effect afterwards. If the name already maps to a different real
             category or to "No Match", the change is confirmed interactively
             before being applied.
         """
+        from database import DataBase
+
         key = (name or '').strip()
+        _, rule = DataBase().find_auto_tag_rule(key)
 
-        if os.path.exists(Paths.AUTO_TAGGER_JSON):
-            with open(Paths.AUTO_TAGGER_JSON, 'r', encoding='utf-8') as f:
-                at_dict = json.load(f)
-        else:
-            at_dict = {}
-
-        # Pure read — no entry creation, no file write.
+        # Pure read — no entry creation, no write.
         if category is None:
-            return at_dict.get(key)
+            return rule
 
-        if key in at_dict:
-            match at_dict[key]:
-                case None:
-                    at_dict[key] = category
-                case "No Match":
-                    msg =f"The name {name} is already matched with a 'No Match' string. \
-                        but you are trying to change it to {category}, do you aprrove?"
-                    if utils.template_menu(['no', 'yes'], msg):
-                        at_dict[key] = category
-                case _:
-                    msg =f"The name {name} is already matched with the category \
-                        {utils.heb_conversion(at_dict[key])} but you are trying \
-                        to change it to {category}, do you aprrove?"
-                    if utils.template_menu(['no', 'yes'], msg):
-                        at_dict[key] = category
-        else:
-            at_dict[key] = category
+        match rule:
+            case None:          # no rule yet, or a null one
+                approved = True
+            case "No Match":
+                msg =f"The name {name} is already matched with a 'No Match' string. \
+                    but you are trying to change it to {category}, do you aprrove?"
+                approved = utils.template_menu(['no', 'yes'], msg)
+            case _:
+                msg =f"The name {name} is already matched with the category \
+                    {utils.heb_conversion(rule)} but you are trying \
+                    to change it to {category}, do you aprrove?"
+                approved = utils.template_menu(['no', 'yes'], msg)
 
-        with open(Paths.AUTO_TAGGER_JSON, 'w', encoding='utf-8') as f:
-            json.dump(at_dict, f, ensure_ascii=False)
-        #utils.log(f"The following key:value pair has been updated in auto_tagger.json to -> {utils.heb_conversion(name)} : {category}",'system')
-
-        return at_dict[key]
+        if not approved:
+            return rule
+        DataBase().set_auto_tag_rule(key, category)
+        return category
 
     @staticmethod
     def tagger_refresh() -> list:
         """
-        The function uses the json config file, in order to try and auto tag transactions
+        The function uses the stored auto-tag rules, in order to try and auto tag transactions
         with no category tagging. Returns the list of transactions that were tagged
         (each a dict with name/table/id/category), empty if none matched.
         """
@@ -4975,8 +4956,9 @@ function restartServer(btn){{
         logs = "\n\n ----- The following transactions have been tagged: -----\n\n"
         lst, desc = DataBase().get_untagged()
         untagged_transactions_df = pd.DataFrame(lst, columns=desc)
+        rules = DataBase().get_auto_tag_rules()      # read once, not per transaction
         for _, row in untagged_transactions_df.iterrows():
-            res = utils.auto_tagger(row['Name'])
+            res = rules.get((row['Name'] or '').strip())
             if res == 'No Match':
                 continue
             if res is not None:
@@ -5115,10 +5097,6 @@ function restartServer(btn){{
         from database import DataBase
         DataBase().replace_category(frm=chosen_category_to_replace, to=new_chosen_category)
         DataBase().commit_changes()
-        new_category_lst = current_category_list.copy() 
-        new_category_lst.remove(chosen_category_to_replace)
-        new_category_lst.append(new_chosen_category)
-        utils.update_categories_file(new_category_lst, append=False)
         utils.log(f"({chosen_category_to_replace}) has been replaced by ({new_chosen_category})")
 
     @staticmethod

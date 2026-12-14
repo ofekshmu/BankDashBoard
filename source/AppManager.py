@@ -244,7 +244,7 @@ class AppManager:
                     
                     # Insert new status (will create account if doesn't exist)
                     DataBase().insert_other_account_status(account_name, date, value, None)
-                    DataBase().commit_changes()
+                    DataBase().commit_without_stale_mark()
                     utils.log(f"Account status added for {account_name}")
                     
                 case 1:
@@ -256,7 +256,7 @@ class AppManager:
                     account_name = account_names[idx]
                     
                     DataBase().delete_account(account_name)
-                    DataBase().commit_changes()
+                    DataBase().commit_without_stale_mark()
                 case 2:
                     # Get all entries
                     utils.log("Current entries:\n")
@@ -1257,7 +1257,8 @@ class AppManager:
                 if (_y, _m) in _cash_end_by_ym:
                     _db_auto.upsert_auto_account_status('Cash', _y, _m, _last_day, float(_cash_end_by_ym[(_y, _m)]))
 
-            _db_auto.commit_changes()
+            # no monthly page shows these rows
+            _db_auto.commit_without_stale_mark()
         except Exception as _auto_e:
             import traceback as _tb_auto
             # This block silently no-op'd for months after the Postgres migration

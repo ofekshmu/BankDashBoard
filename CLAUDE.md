@@ -296,6 +296,29 @@ computed live per request (balance changes with every bank file); the recurring 
 
 ---
 
+## Category list — kept in the database
+
+The names the tagger offers are the `Categories` table (`DataBase.get_categories` / `add_category`; `replace_category`
+renames or drops the list entry in the same transaction as the rows). `personal information/categories.json` only
+seeds the table the first time it is created — editing that file later changes nothing. It moved because a category
+added on Vercel was written to a `/tmp` copy and lost at the next cold start. `personal_config.json` still lives
+in a file, with that same weakness. Tests: `tests/test_categories_store.py`.
+
+---
+
+## Auto-tag rules — kept in the database
+
+The `AutoTagRules` table (`Name`, `Category`) holds one rule per business name: a category, `"No Match"` (never tag
+this name) or **NULL** (not decided yet — not the same as no rule: `find_auto_tag_rule` returns `(True, None)` vs
+`(False, None)`). Read and written only through `DataBase.get_auto_tag_rules` / `find_auto_tag_rule` /
+`set_auto_tag_rule` / `redirect_auto_tag_rules` (category rename and merge). Names are looked up stripped.
+`personal information/auto_tagger.json` only seeds the table when it is first created — by whichever machine runs
+this code first, from **its** copy of the file; editing the file later changes nothing.
+Tests: `tests/test_auto_tag_rules_store.py`. They point `Paths.AUTO_TAGGER_JSON` at a temporary file — a test must
+never reach the real one.
+
+---
+
 ## Accounts page — account identity and balances
 
 - An account is its **name** in `OtherAccountStatus.AccountName`. An owner makes a separate account of the same name: `POST /api/accounts/status`
@@ -344,6 +367,14 @@ Tests: `tests/test_dashboard_plants.py`.
 
 ---
 
+## Hebrew font
+
+`design-system.css` puts a `'Hebrew UI'` family (local Segoe UI, at most Bold) right after IBM Plex Sans, which has no
+Hebrew. Segoe UI's "Black" weight has no Hebrew either, so text at weight 800/900 used to show in a serif font.
+Keep it before `'Segoe UI'` in `--font-body` (`tests/test_hebrew_font.py`).
+
+---
+
 ## Color palette
 
 | Token | Hex | Used for |
@@ -387,6 +418,14 @@ The landing page alone fires 11 requests at once.
 - Every borrowed connection holds exactly one gate permit. Never call `getconn`/`putconn`
   directly; use `_checkout`/`_give_back` (`DataBase`) or `_pg_conn()`/`close()`.
   `tests/test_db_pool.py` checks the accounting with a fake pool.
+
+---
+
+## Stale monthly pages: which commit to use
+
+`DataBase.commit_changes()` commits and marks every generated monthly page stale. Use it for what a monthly page shows:
+transactions, categories, descriptions, splits, cash, files, and which payments are apartment investments. Use
+`commit_without_stale_mark()` for the rest (bills, timeline, account balances) and for a write that changed nothing.
 
 ---
 

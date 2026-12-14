@@ -1,6 +1,5 @@
-"""Merging one category into another (WebApp._merge_categories), with a temporary categories.json,
+"""Merging one category into another (WebApp._merge_categories), with a fake category list,
 fake auto-tag rules and a fake database — nothing real is read or written."""
-import json
 import os
 
 import pytest
@@ -23,10 +22,21 @@ pytestmark = pytest.mark.skipif(not _database_url_available(), reason='DATABASE_
 
 class FakeDB:
     calls = []
+    cats = []
+    rules = {}
+
+    def get_categories(self):
+        return list(FakeDB.cats)
 
     def replace_category(self, frm, to):
         FakeDB.calls.append(('replace', frm, to))
+        FakeDB.cats.remove(frm)
         return {'BankTransactions': 1, 'CardTransactions': 2, 'HousingProjects': 1}
+
+    def redirect_auto_tag_rules(self, frm, to):
+        moved = [name for name, cat in FakeDB.rules.items() if cat == frm]
+        FakeDB.rules.update(dict.fromkeys(moved, to))
+        return len(moved)
 
     def commit_changes(self):
         FakeDB.calls.append(('commit',))
@@ -36,25 +46,21 @@ class FakeDB:
 def env(monkeypatch, tmp_path):
     import WebApp
     import database
-    cats = tmp_path / 'categories.json'
-    cats.write_text(json.dumps(['מצרכים', 'דירת קבלן', 'Mona']), encoding='utf-8')
-    rules = {'בר סרוסי': 'דירת קבלן', 'סופר': 'מצרכים'}
+    FakeDB.cats = ['מצרכים', 'דירת קבלן', 'Mona']
+    FakeDB.rules = rules = {'בר סרוסי': 'דירת קבלן', 'סופר': 'מצרכים'}
     (tmp_path / 'דירת_קבלן.html').write_text('x')
-    monkeypatch.setattr(WebApp, '_CATEGORIES_JSON_PATH', str(cats))
     monkeypatch.setattr(WebApp, 'CATEGORY_ANALYSIS_DIR', str(tmp_path))
-    monkeypatch.setattr(WebApp, '_read_at', lambda: dict(rules))
-    monkeypatch.setattr(WebApp, '_write_at', lambda d: rules.update(d))
     monkeypatch.setattr(WebApp, '_build_slug_map', lambda c, kind: {'דירת קבלן': 'דירת_קבלן'})
     monkeypatch.setattr(database, 'DataBase', FakeDB)
     FakeDB.calls = []
-    return WebApp, cats, rules, tmp_path
+    return WebApp, rules, tmp_path
 
 
 def test_merge_moves_everything_and_drops_the_old_category(env):
-    webapp, cats, rules, tmp_path = env
+    webapp, rules, tmp_path = env
     out = webapp._merge_categories('דירת קבלן', 'Mona')
     assert FakeDB.calls == [('replace', 'דירת קבלן', 'Mona'), ('commit',)]
-    assert json.loads(cats.read_text(encoding='utf-8')) == ['מצרכים', 'Mona']
+    assert FakeDB.cats == ['מצרכים', 'Mona']
     assert rules == {'בר סרוסי': 'Mona', 'סופר': 'מצרכים'} and out['rules_remapped'] == 1
     assert out['counts']['HousingProjects'] == 1
     assert not (tmp_path / 'דירת_קבלן.html').exists()                      # its cached analysis page is gone
@@ -64,11 +70,11 @@ def test_merge_moves_everything_and_drops_the_old_category(env):
     ('Mona', 'Mona', 'עצמה'), ('', 'Mona', 'חסרים'), ('אין', 'Mona', 'לא נמצאה'), ('Mona', 'אין', 'לא נמצאה'),
     ('NotCategorized', 'Mona', 'שמורה'), ('Mona', 'Excluded', 'שמורה')])
 def test_merge_refuses_bad_requests_and_changes_nothing(env, frm, into, message):
-    webapp, cats, rules, _ = env
-    before = cats.read_text(encoding='utf-8')
+    webapp = env[0]
+    before = list(FakeDB.cats)
     with pytest.raises(ValueError, match=message):
         webapp._merge_categories(frm, into)
-    assert FakeDB.calls == [] and cats.read_text(encoding='utf-8') == before
+    assert FakeDB.calls == [] and FakeDB.cats == before
 
 
 def test_merge_endpoint_is_registered_once(env):

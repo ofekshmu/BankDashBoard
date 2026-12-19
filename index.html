@@ -919,7 +919,7 @@
     return wrap;
   }
 
-  const PIE_COLORS = ['#1e9d8b', '#1e2a4a', '#e8a317', '#4f9fd6', '#d9665a', '#7a8a9a'];
+  const PIE_COLORS = (window.bdCat || (c => c))(['#1e9d8b', '#1e2a4a', '#e8a317', '#4f9fd6', '#d9665a', '#7a8a9a']);   // bdCat: the palette's own ramp (navy vanished on dark cards)
   /** Donut of the active cards (extra.pie: {total, slices:[{label, value}]}): one slice per card, the month's total in the
    *  middle, and a legend with each card's share. Circumference is 100 so a slice's length is its percentage. */
   function pieHtml(p) {

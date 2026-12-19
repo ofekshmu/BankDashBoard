@@ -4304,6 +4304,8 @@ body{{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);display:flex;
   .txn-table-wrap{{overflow-x:visible;max-height:60vh}}
 }}
 </style>
+<script>try{{var _p=localStorage.getItem("bd-palette");if(_p)document.documentElement.setAttribute("data-palette",_p)}}catch(e){{}}</script>
+<link rel="stylesheet" href="/palettes.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body data-slug={slug_js} data-generated="{generated}" data-type={type_js} data-name={display_name_js}>

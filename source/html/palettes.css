@@ -353,6 +353,60 @@ html[data-palette="sunset"] textarea {
 :is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .kpi-dimmed { background: var(--bg) !important; }
 :is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) :is(#entry-expected-amount, #edit-expected-amount) { background: var(--bg) !important; color: var(--ink) !important; }
 
+/* Password gate of the landing page: it used --c-alt (the accent blue on these palettes) as a full-screen fill,
+   which flooded the screen with a flat bright colour; use the palette canvas like every other page. */
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) #gate { background: var(--page-bg); }
+
+/* Landing page (index.html): its cards are "glass" = translucent WHITE (--glass) and its sub-boxes are hard-coded
+   rgba(255,255,255,.55-.9). On a dark canvas that gave pale grey cards with light text. On the dark palettes the glass is
+   the card surface and the white veils become faint light veils. */
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) {
+  --glass: color-mix(in srgb, var(--white) 80%, transparent);
+  --glass-line: rgba(255,255,255,.12);
+  --shadow-card: 0 8px 28px rgba(0,0,0,.35);
+  --shadow-card-hover: 0 12px 34px rgba(0,0,0,.45);
+  --shadow-overlay: 0 12px 32px rgba(0,0,0,.55);
+}
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) :is(.att-item, .mstrip, .rate) { background: rgba(255,255,255,.05); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) :is(.att-item:hover, .rate:hover) { background: rgba(255,255,255,.10); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .card:hover { background: color-mix(in srgb, var(--white) 92%, transparent); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .mini-kpi { --mk: rgba(255,255,255,.06); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .mini-kpi.alert { --mk: color-mix(in srgb, var(--amber) 16%, transparent); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .mini-kpi.alert .mk-name { color: var(--amber); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .mini-kpi.alert .mk-name svg { stroke: var(--amber); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) #signOutBtn { background: color-mix(in srgb, var(--red) 16%, transparent); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) #boot { background: var(--page-bg); }
+
+/* More hard-coded `background:#fff` surfaces found page by page (accounts cards, their buttons and rows, tx-id chips, tagger buttons) */
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) :is(.acct-card, .acct-extra-btn, .acct-inactive-row, .tx-id-chip, .tg-split-btn, .btn-danger-soft) { background: var(--white); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .acct-card:is(.acct-card-stale, .acct-card-virtual) { background: color-mix(in srgb, var(--white) 88%, var(--teal)); }
+
+/* Transaction rows: date and id were drawn with --c-alt-bg (a 20 % tint of the accent), invisible on a dark card */
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .num :is(.element4, .tx-id) { color: var(--text-muted); }
+
+/* Organizer page (its own inline template in WebApp.py): pastel chips, grey heat-map cells and dark-green text are tuned for white cards */
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) {
+  --org-chip-red: color-mix(in srgb, #e2574c 18%, transparent);
+  --org-chip-yellow: color-mix(in srgb, #e6c619 16%, transparent);
+  --org-chip-blue: color-mix(in srgb, var(--teal) 18%, transparent);
+}
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .chip-red { background: var(--org-chip-red); color: #ff9d94; border-color: color-mix(in srgb, #e2574c 40%, transparent); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .chip-yellow { background: var(--org-chip-yellow); color: #f1dc6a; border-color: color-mix(in srgb, #e6c619 40%, transparent); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) :is(.chip-blue, .chip-blue2) { background: var(--org-chip-blue); color: var(--ink); border-color: color-mix(in srgb, var(--teal) 40%, transparent); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .all-good { color: var(--c-pos); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) :is(.hm-gray, .bt-cell.na, .ld-gray) { background: rgba(255,255,255,.14); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .nav-sep { background: var(--border); }
+
+/* Pages that use --c-alt as a DARK fill (and its 20 % tint --c-alt-bg as light text on it): on these palettes --c-alt is the bright accent,
+   which made the recurring-charges hero a bright slab with invisible labels. Give them a deep accent-tinted fill and muted text. */
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .fc-hero {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--teal-dark) 62%, #050d14) 0%, color-mix(in srgb, var(--teal-dark) 30%, #050d14) 100%);
+  border: 1px solid var(--border);
+}
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .fc-hero :is(.fc-eyebrow, .fc-mini-l, .fc-mini-s) { color: var(--text-sub); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .old-tx-separator { background: var(--bg); color: var(--text-sub); border-color: var(--border); }
+:is(html[data-palette="ocean"], html[data-palette="graphite"], html[data-palette="forest"], html[data-palette="sunset"]) .debug-hdr { background: rgba(0,0,0,.45); color: var(--teal); }
+
 /* ---- Shared: the page canvas follows --page-bg in every palette ---- */
 html[data-palette]:not([data-palette="default"]),
 html[data-palette]:not([data-palette="default"]) body {

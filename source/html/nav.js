@@ -487,7 +487,11 @@
     'gunmetal-concrete-gold': ['#FFB800', '#B4ADA2', '#FFD666', '#8C867D', '#FFE6A3', '#D9D4CC', '#E0A000', '#5B6676'],
     'volcano-cream-indigo':   ['#3D2BFF', '#E2551F', '#8F85FF', '#F29A74', '#1E1410', '#B9B2FF', '#6B5846', '#2F1FD0'],
     'cornflower-porcelain-magenta': ['#E5007E', '#3A52B8', '#FF7FBF', '#1B2150', '#8FA3DF', '#B80066', '#5A5F85', '#C9D2F0'],
-    'lavender-indigo-tangerine':    ['#FF8A1F', '#2B2870', '#FFB877', '#5E5A8C', '#E06F00', '#9C98C4', '#A84700', '#C9C3DC']
+    'lavender-indigo-tangerine':    ['#FF8A1F', '#2B2870', '#FFB877', '#5E5A8C', '#E06F00', '#9C98C4', '#A84700', '#C9C3DC'],
+    'ocean': ['#2ea3e6', '#8fd0f5', '#1d6fb8', '#aab4bf', '#5bb8ec', '#d3e9f7', '#175a96', '#6f8196'],
+    'graphite': ['#5b7cfa', '#a9b9fd', '#3b53c4', '#aab4bf', '#7f99fb', '#d6defe', '#2f428f', '#6f7480'],
+    'forest': ['#25a06a', '#8fd6b4', '#16704a', '#aab4bf', '#4fbb89', '#cfeede', '#0f5337', '#6f8078'],
+    'sunset': ['#e0673a', '#f0a98f', '#b0442a', '#aab4bf', '#e98860', '#f8d6c8', '#843222', '#80707a']
   };
   function activeRamp() { return RAMPS[document.documentElement.getAttribute('data-palette')] || null; }
   window.bdCat = function (colors) {
@@ -548,7 +552,11 @@
     ['gunmetal-concrete-gold', 'כחול מתכתי וזהב'],
     ['volcano-cream-indigo', 'כתום ואינדיגו'],
     ['cornflower-porcelain-magenta', 'כחול ומג׳נטה'],
-    ['lavender-indigo-tangerine', 'לבנדר ותפוז']
+    ['lavender-indigo-tangerine', 'לבנדר ותפוז'],
+    ['ocean', 'אוקיינוס'],
+    ['graphite', 'גרפיט'],
+    ['forest', 'יער'],
+    ['sunset', 'שקיעה']
   ];
   function currentPalette() {
     var p = document.documentElement.getAttribute('data-palette') || 'default';

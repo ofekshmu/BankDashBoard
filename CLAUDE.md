@@ -387,6 +387,10 @@ Keep it before `'Segoe UI'` in `--font-body` (`tests/test_hebrew_font.py`).
 
 CSS variables used in the dashboard HTML: `var(--teal)`, `var(--navy)`, `var(--white)`, `var(--border)`, `var(--text-muted)`.
 
+### Selectable palettes
+
+Palettes live in `source/html/palettes.css` (`html[data-palette="id"]`, saved in `localStorage` key `bd-palette`) and are picked in the side menu: הגדרות → ערכות צבעים (`nav.js`, `PALETTES` list; `RAMPS` = chart colours per palette; the swatch colours are the `.pal-opt[data-pal=…]` lines at the end of `palettes.css`). The last four — `ocean`, `graphite`, `forest`, `sunset` — are the Home Dashboard palettes (same hex values as `HomeDashBoard/docs/PALETTES.md`): dark, page background = two radial glows over a base colour via `--page-bg`, accent `--blue` of the spec = `--teal` here, `--blue-deep` = `--teal-dark`, `--panel` = `--white`. Their statuses are the shared constants (`--red #e2574c`, `--green #3fbf75`, `--amber #e6c619`), unlike the older 60/30/10 palettes whose statuses follow the palette. To add a palette: one `html[data-palette]` block in `palettes.css`, one `PALETTES` entry, one `RAMPS` entry, one swatch line.
+
 ---
 
 ## Flask routes — duplicate-route pitfall

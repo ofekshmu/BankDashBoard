@@ -913,19 +913,6 @@ def search_page():
     return "Search page not found", 404
 
 
-@app.route('/api/restart', methods=['POST'])
-def restart_server():
-    """Restart the Flask server process."""
-    import threading, subprocess
-    def _do():
-        import time as _t
-        _t.sleep(0.35)
-        subprocess.Popen([sys.executable] + sys.argv, cwd=os.getcwd())
-        os._exit(0)
-    threading.Thread(target=_do, daemon=True).start()
-    return jsonify({'ok': True})
-
-
 @app.route('/api/search/transactions')
 def search_transactions():
     """Search BankTransactions and CardTransactions with optional filters."""
@@ -1400,10 +1387,6 @@ body{{font-family:'Segoe UI',Arial,sans-serif;background:#f4f6f9;color:var(--ink
   <div class="sidebar-scroll" data-nav="categories"></div>
   <div class="sidebar-footer" style="padding:12px 16px;border-top:1px solid var(--border,#eef0f6);flex-shrink:0">
     <div id="app-version-badge-1" style="text-align:center;font-size:.7em;color:#b0bec5;margin-bottom:8px;letter-spacing:.03em;">v—</div>
-    <button onclick="restartServer(this)" style="width:100%;padding:8px 12px;border:1.5px dashed var(--border,#eef0f6);border-radius:8px;background:none;color:var(--text-muted,#888);font-size:.78em;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:7px;justify-content:center;transition:background .15s,color .15s,border-color .15s" onmouseover="this.style.background='#fff3f3';this.style.color='#e53935';this.style.borderColor='#e53935'" onmouseout="this.style.background='none';this.style.color='#888';this.style.borderColor='var(--border,#eef0f6)'">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
-      הפעל שרת מחדש
-    </button>
   </div>
 </nav>
 <script src="/nav.js"></script>
@@ -1513,7 +1496,6 @@ function handleCatClick(event, el) {{
   }};
   return false;
 }}
-function restartServer(btn){{btn.disabled=true;btn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg> מפעיל מחדש…';fetch('/api/restart',{{method:'POST'}}).catch(function(){{}}).finally(function(){{var t=setInterval(function(){{fetch('/').then(function(r){{if(r.ok){{clearInterval(t);location.reload();}}}}).catch(function(){{}});}},800);}});}}
 function openNav(){{var s=document.getElementById('sidebar'),o=document.getElementById('nav-overlay'),b=document.getElementById('ham-btn');s.classList.add('open');o.classList.add('open');b.classList.add('open');}}
 function closeNav(){{var s=document.getElementById('sidebar'),o=document.getElementById('nav-overlay'),b=document.getElementById('ham-btn');s.classList.remove('open');o.classList.remove('open');b.classList.remove('open');}}
 function toggleNav(){{document.getElementById('sidebar').classList.contains('open')?closeNav():openNav();}}
@@ -3575,9 +3557,6 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--in
 .sidebar-close-btn:hover{background:var(--teal-light);color:var(--teal)}
 .sidebar-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:8px 0 16px}
 .sidebar-footer{padding:12px 16px;border-top:1px solid var(--border);flex-shrink:0}
-.nav-restart-btn{width:100%;padding:8px 12px;border:1.5px dashed var(--border);border-radius:8px;background:none;color:var(--text-muted);font-size:.78em;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;gap:7px;justify-content:center;transition:background .15s,color .15s,border-color .15s}
-.nav-restart-btn:hover{background:#fff3f3;color:#e53935;border-color:#e53935}
-.nav-restart-btn:disabled{opacity:.5;cursor:default}
 .app-version-badge{margin-top:8px;text-align:center;font-size:.72em;color:var(--text-muted);letter-spacing:.03em;opacity:.7;user-select:none}
 .nav-item{display:flex;align-items:center;padding:10px 20px;text-decoration:none;color:#555;font-size:.875em;font-weight:500;transition:background .1s,color .1s;cursor:pointer;border:none;background:none;width:100%;text-align:right;position:relative;letter-spacing:.1px}
 .nav-item::before{content:'';position:absolute;right:0;top:22%;height:56%;width:3px;border-radius:3px 0 0 3px;background:transparent;transition:background .1s}
@@ -3699,10 +3678,6 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--in
   </div>
   <div class="sidebar-scroll" data-nav="organizer"></div>
   <div class="sidebar-footer">
-    <button class="nav-restart-btn" onclick="restartServer(this)">
-      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
-      הפעל שרת מחדש
-    </button>
     <div class="app-version-badge" id="app-version-badge-2">v—</div>
   </div>
 </nav>
@@ -3740,7 +3715,6 @@ body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--in
 </div>
 
 <script>
-function restartServer(btn){btn.disabled=true;btn.innerHTML='<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg> מפעיל מחדש…';fetch('/api/restart',{method:'POST'}).catch(function(){}).finally(function(){var t=setInterval(function(){fetch('/').then(function(r){if(r.ok){clearInterval(t);location.reload();}}).catch(function(){});},800);});}
 function openNav(){var s=document.getElementById('sidebar'),o=document.getElementById('nav-overlay'),b=document.getElementById('ham-btn');s.classList.add('open');o.classList.add('open');b.classList.add('open');}
 function closeNav(){var s=document.getElementById('sidebar'),o=document.getElementById('nav-overlay'),b=document.getElementById('ham-btn');s.classList.remove('open');o.classList.remove('open');b.classList.remove('open');}
 function toggleNav(){document.getElementById('sidebar').classList.contains('open')?closeNav():openNav();}

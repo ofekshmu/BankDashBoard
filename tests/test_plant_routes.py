@@ -81,13 +81,7 @@ def test_water_due(client):
     assert d['watered_count'] == 1 and d['plants'][0]['status'] == 'ok'
 
 
-def test_dismiss_season_outside_season_is_400(client, monkeypatch):
-    _create(client)
-    r = client.post('/api/plants/1/dismiss-season', json={'today': TODAY})
-    assert r.status_code == 400
-    monkeypatch.setattr(plant_routes, '_server_today', lambda: date(2026, 7, 1))
-    r = client.post('/api/plants/1/dismiss-season', json={'today': '2026-07-01'})
-    assert r.status_code == 200 and r.get_json()['plants'][0]['season_ack'] == '2026-summer'
+
 
 
 def test_page_is_served(client):

@@ -133,11 +133,6 @@ def api_plant_soil(pid):
     return _respond(lambda s, t: svc.set_soil(s, pid, _body(), t))
 
 
-@plants_bp.route('/api/plants/<int:pid>/dismiss-season', methods=['POST'])
-def api_plant_dismiss_season(pid):
-    return _respond(lambda s, t: svc.dismiss_season(s, pid, t))
-
-
 @plants_bp.route('/api/plants/<int:pid>/reject-suggestion', methods=['POST'])
 def api_plant_reject_suggestion(pid):
     return _respond(lambda s, t: svc.reject_tuning(s, pid, _body(), t))

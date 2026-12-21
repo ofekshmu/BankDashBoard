@@ -14,7 +14,7 @@ from datetime import date, datetime, time, timedelta
 
 from src_utils.plant_logic import (
     PLANT_TYPES, IRRIGATION_MODES, SOIL_STATUSES, EVENT_TYPES, TIMELINE_DAYS,
-    materialize_rows, plant_status, season_key, timeline_window, build_summary, is_expected_on,
+    materialize_rows, plant_status, timeline_window, build_summary, is_expected_on,
     soil_checked_status,
 )
 from src_utils.plant_suggestions import build_suggestions
@@ -107,8 +107,6 @@ def _validate_fields(body, partial):
         if not _HHMM.match(str(body['auto_time'])):
             raise PlantError('שעת השקיה לא תקינה')
         f['auto_time'] = body['auto_time']
-    if 'season_ack' in body:
-        f['season_ack'] = body['season_ack'] or None
     return f
 
 
@@ -149,7 +147,6 @@ def create_plant(store, body, today):
     f = _validate_fields(body, partial=False)
     _room_field(store, body, f)
     _config_field(store, body, f)
-    f.pop('season_ack', None)
     f.setdefault('color', PALETTE[store.count_plants() % len(PALETTE)])
     if f['irrigation_mode'] == 'auto':
         f.setdefault('auto_time', DEFAULT_AUTO_TIME)
@@ -573,14 +570,6 @@ def record_auto_waterings(store, today, plants=None, configs=None):
     return count
 
 
-def dismiss_season(store, pid, today):
-    _require_plant(store, pid)
-    key = season_key(today)
-    if not key:
-        raise PlantError('אין המלצה עונתית כרגע')
-    store.update_plant(pid, {'season_ack': key})
-
-
 def reject_tuning(store, pid, body, today):
     """The user turned down an interval proposal: remember when and which value, so it does not come
     back before one interval has passed."""
@@ -643,7 +632,7 @@ def _plant_json(p, last_water=None, since=None, status=None, active_rooms=(), cf
     room_id = p.get('room_id')
     return {'id': p['id'], 'name': p['name'], 'plant_type': p['plant_type'], 'color': p['color'],
             'irrigation_mode': p['irrigation_mode'], 'interval_days': p['interval_days'],
-            'auto_time': p['auto_time'], 'season_ack': p['season_ack'],
+            'auto_time': p['auto_time'],
             'created_at': p['created_at'].isoformat(),
             'last_water': last_water.isoformat() if last_water else None,
             'days_since_water': since, 'status': status,

@@ -225,15 +225,6 @@ def test_update_switching_to_auto_gets_default_time():
     assert s.plants[pid]['auto_time'] == '07:00'
 
 
-def test_dismiss_season():
-    s = FakePlantStore()
-    pid = _mk(s)
-    svc.dismiss_season(s, pid, date(2026, 7, 1))
-    assert s.plants[pid]['season_ack'] == '2026-summer'
-    with pytest.raises(svc.PlantError):
-        svc.dismiss_season(s, pid, date(2026, 10, 1))
-
-
 def test_payload_suggestions_sorted_alert_first():
     s = FakePlantStore()
     pid = _mk(s)

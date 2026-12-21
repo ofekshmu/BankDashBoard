@@ -1,7 +1,7 @@
 from datetime import date
 
 from src_utils.plant_logic import (
-    materialize_rows, plant_status, season_key, timeline_window, build_summary, is_expected_on,
+    materialize_rows, plant_status, timeline_window, build_summary, is_expected_on,
     soil_checked_status,
 )
 
@@ -75,13 +75,6 @@ def test_build_summary_does_not_count_checked_plants():
     plants = [{'id': 1, 'status': 'checked', 'irrigation_mode': 'manual'},
               {'id': 2, 'status': 'due', 'irrigation_mode': 'manual'}]
     assert build_summary(plants, {}, date(2026, 10, 3)) == {'due_today': 1, 'overdue': 0, 'auto_today': 0}
-
-
-def test_season_key():
-    assert season_key(date(2026, 7, 1)) == '2026-summer'
-    assert season_key(date(2026, 12, 5)) == '2027-winter'
-    assert season_key(date(2027, 2, 28)) == '2027-winter'
-    assert season_key(date(2026, 10, 3)) is None
 
 
 def test_timeline_window_is_14_days_ending_today():

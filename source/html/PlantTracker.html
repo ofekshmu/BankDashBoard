@@ -866,7 +866,6 @@ function plantTipsHtml(pid){
       var label = a.type === 'set_interval' ? 'החל (' + a.value + ' ימים)' : ACTION_LABELS[a.type];
       btns += '<button class="btn btn-primary btn-xs" onclick="applySuggestion(' + i + ')">' + label + '</button>';
     }
-    if (s.kind === 'seasonal') btns += '<button class="btn btn-ghost btn-xs" onclick="dismissSeason(' + s.plant_id + ')">התעלם</button>';
     if (s.kind === 'tuned') btns += '<button class="btn btn-ghost btn-xs" onclick="rejectTuning(' + s.plant_id + ',' + a.value + ')">דחה</button>';
     // the card already shows the plant name, so drop the "name: " prefix
     var text = s.text.indexOf(':') > 0 ? s.text.slice(s.text.indexOf(':') + 1).trim() : s.text;
@@ -879,12 +878,11 @@ function applySuggestion(i){
   if (stillSaving(pid)) return;
   if (a.type === 'set_interval') {
     var body = {interval_days: a.value};
-    if (a.season_key) body.season_ack = a.season_key;
     mutate('PUT', '/api/plants/' + pid, body, function(st){
       var p = findIn(st.plants, pid);
       p.interval_days = a.value;
       p.status = localStatus(p);
-      dropSuggestions(st, pid, ['dries_fast', 'overwater', 'seasonal', 'tuned']);
+      dropSuggestions(st, pid, ['dries_fast', 'overwater', 'tuned']);
     }, 'המרווח עודכן');
   } else if (a.type === 'water_now') {
     mutate('POST', '/api/plants/' + pid + '/events', {event_type: 'water', event_at: now}, function(st){
@@ -906,10 +904,6 @@ function rejectTuning(pid, value){
   if (stillSaving(pid)) return;
   mutate('POST', '/api/plants/' + pid + '/reject-suggestion', {interval_days: value},
          function(st){ dropSuggestions(st, pid, ['tuned']); }, 'ההצעה נדחתה');
-}
-function dismissSeason(pid){
-  if (stillSaving(pid)) return;
-  mutate('POST', '/api/plants/' + pid + '/dismiss-season', {}, function(st){ dropSuggestions(st, pid, ['seasonal']); }, 'ההמלצה הוסתרה');
 }
 
 function renderRows(){
@@ -1343,7 +1337,7 @@ function savePlant(){
     mutate('POST', '/api/plants', body, function(st){
       var id = tempSeq--;
       st.plants.push({id: id, name: body.name, plant_type: body.plant_type, color: body.color, irrigation_mode: body.irrigation_mode,
-                      interval_days: auto ? 3 : interval, auto_time: null, season_ack: null, created_at: st.today,
+                      interval_days: auto ? 3 : interval, auto_time: null, created_at: st.today,
                       last_water: null, days_since_water: 0, status: auto ? 'auto' : 'ok',
                       room_id: body.room_id, config_id: auto ? body.config_id : null, photo: null, photo_local: photo});
       rowOf(st, id, st.today);

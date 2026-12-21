@@ -95,17 +95,6 @@ def soil_checked_status(status, today_row):
     return status
 
 
-def season_key(day):
-    """'YYYY-summer' for Jun–Sep, 'YYYY-winter' for Dec–Feb (Dec belongs to next year), else None."""
-    if 6 <= day.month <= 9:
-        return f'{day.year}-summer'
-    if day.month == 12:
-        return f'{day.year + 1}-winter'
-    if day.month <= 2:
-        return f'{day.year}-winter'
-    return None
-
-
 def timeline_window(today):
     return [today - timedelta(days=i) for i in range(TIMELINE_DAYS - 1, -1, -1)]
 

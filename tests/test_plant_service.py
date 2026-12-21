@@ -726,6 +726,18 @@ def test_payload_proposes_a_longer_interval_from_soil_at_watering():
     assert t[0]['proposed_interval'] == 3 and t[0]['basis'] == 'soil_at_watering'
 
 
+def test_tuned_proposal_replaces_the_seasonal_one_for_the_same_plant():
+    from datetime import timedelta
+    winter = date(2026, 12, 21)
+    s = FakePlantStore()
+    pid = _mk(s, plant_type='tree', interval_days=2)
+    _backdate(s, pid, date(2026, 8, 1))
+    for i in range(6):
+        s.upsert_day(pid, winter - timedelta(days=2 + 4 * i), soil_status='humid', watered=True)
+    kinds = [x['kind'] for x in svc.build_payload(s, winter)['suggestions'] if x['plant_id'] == pid]
+    assert 'tuned' in kinds and 'seasonal' not in kinds
+
+
 def test_payload_has_no_tuned_proposal_for_auto_plants():
     s = FakePlantStore()
     pid = _mk(s, plant_type='tree', interval_days=2, irrigation_mode='auto')

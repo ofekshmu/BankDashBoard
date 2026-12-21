@@ -83,26 +83,10 @@ def test_overwatering():
     assert w['level'] == 'warn' and w['action'] == {'type': 'set_interval', 'value': 4}
 
 
-def test_seasonal_summer_and_ack():
-    t = date(2026, 7, 10)
-    le = {'water': t - timedelta(days=1), 'fertilize': t - timedelta(days=3)}
-    s = build_suggestions(_plant(interval_days=4), _one_row(t), le, t)
-    assert _get(s, 'seasonal')['action'] == {'type': 'set_interval', 'value': 3,
-                                             'season_key': '2026-summer'}
-    s2 = build_suggestions(_plant(interval_days=4, season_ack='2026-summer'), _one_row(t), le, t)
-    assert 'seasonal' not in _kinds(s2)
 
 
-def test_seasonal_winter_longer():
-    t = date(2027, 1, 10)
-    s = build_suggestions(_plant(interval_days=4), _one_row(t), {'water': t - timedelta(days=1)}, t)
-    assert _get(s, 'seasonal')['action']['value'] == 5
 
 
-def test_seasonal_skipped_when_no_change():
-    t = date(2027, 1, 10)
-    s = build_suggestions(_plant(interval_days=1), _one_row(t), {'water': t}, t)
-    assert 'seasonal' not in _kinds(s)
 
 
 def test_fertilize_reminder_in_growing_season():
@@ -181,30 +165,12 @@ def test_overwater_not_suggested_at_max_interval():
     assert 'overwater' not in _kinds(s)
 
 
-def test_seasonal_skipped_when_interval_already_changed_this_season():
-    t = date(2026, 7, 10)
-    le = {'water': t - timedelta(days=1), 'fertilize': t - timedelta(days=3)}
-    p = _plant(interval_days=4, interval_changed_at=date(2026, 6, 20))
-    assert 'seasonal' not in _kinds(build_suggestions(p, _one_row(t), le, t))
 
 
-def test_seasonal_still_offered_when_interval_changed_in_a_previous_season():
-    t = date(2026, 7, 10)
-    le = {'water': t - timedelta(days=1), 'fertilize': t - timedelta(days=3)}
-    p = _plant(interval_days=4, interval_changed_at=date(2026, 3, 1))
-    assert _get(build_suggestions(p, _one_row(t), le, t), 'seasonal')['action']['value'] == 3
 
 
-def test_seasonal_winter_value_is_clamped_to_60():
-    t = date(2027, 1, 10)
-    s = build_suggestions(_plant(interval_days=50), _one_row(t), {'water': t - timedelta(days=1)}, t)
-    assert _get(s, 'seasonal')['action']['value'] == 60
 
 
-def test_seasonal_skipped_when_clamped_value_equals_interval():
-    t = date(2027, 1, 10)
-    s = build_suggestions(_plant(interval_days=60), _one_row(t), {'water': t - timedelta(days=1)}, t)
-    assert 'seasonal' not in _kinds(s)
 
 
 # ── Plants on an irrigation config ─────────────────────────────────────────
@@ -222,7 +188,7 @@ def test_config_plant_dries_fast_warns_without_interval_action():
     assert d['action'] is None and 'טפטפת מרפסת' in d['text']
 
 
-def test_no_seasonal_tip_for_config_plants():
-    t = date(2026, 7, 10)
-    p = _plant(irrigation_mode='auto', config_name='טפטפת', interval_days=4)
-    assert 'seasonal' not in _kinds(build_suggestions(p, _one_row(t), {'water': t - timedelta(days=1)}, t))
+def test_no_seasonal_suggestion_is_ever_made():
+    for t, interval in ((date(2026, 7, 10), 4), (date(2027, 1, 10), 4), (date(2027, 1, 10), 50)):
+        s = build_suggestions(_plant(interval_days=interval), _one_row(t), {'water': t - timedelta(days=1)}, t)
+        assert 'seasonal' not in _kinds(s)

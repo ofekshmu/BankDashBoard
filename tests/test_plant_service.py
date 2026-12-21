@@ -318,14 +318,6 @@ def test_applied_overwater_suggestion_does_not_fire_again():
     assert 'overwater' not in _kinds(svc.build_payload(s, T))
 
 
-def test_seasonal_not_resuggested_after_interval_change_in_same_season():
-    s = FakePlantStore()
-    july = date(2026, 7, 10)
-    pid = svc.create_plant(s, {'name': 'פיקוס', 'plant_type': 'fern', 'interval_days': 4}, date(2026, 7, 1))
-    assert 'seasonal' in _kinds(svc.build_payload(s, july))
-    svc.update_plant(s, pid, {'interval_days': 5}, july)  # manual change, season never acked
-    assert 'seasonal' not in _kinds(svc.build_payload(s, july))
-    assert 'seasonal' not in _kinds(svc.build_payload(s, date(2026, 7, 11)))
 
 
 # ── F3: auto plants are not "due" / "overdue" and never watered by water-all-due ──
@@ -726,7 +718,7 @@ def test_payload_proposes_a_longer_interval_from_soil_at_watering():
     assert t[0]['proposed_interval'] == 3 and t[0]['basis'] == 'soil_at_watering'
 
 
-def test_tuned_proposal_replaces_the_seasonal_one_for_the_same_plant():
+def test_tuned_proposal_comes_without_a_seasonal_one():
     from datetime import timedelta
     winter = date(2026, 12, 21)
     s = FakePlantStore()

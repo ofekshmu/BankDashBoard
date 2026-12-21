@@ -1,7 +1,7 @@
 """Rule-based care suggestions for the plant tracker — pure functions."""
 from datetime import timedelta
 
-from src_utils.plant_logic import plant_status, season_key, soil_checked_status
+from src_utils.plant_logic import plant_status, soil_checked_status
 from src_utils.plant_tuning import tuned_suggestion
 
 _DAY = timedelta(days=1)
@@ -10,10 +10,6 @@ _MIN_INTERVAL, _MAX_INTERVAL = 1, 60
 
 def _sugg(plant, kind, level, text, action=None):
     return {'plant_id': plant['id'], 'kind': kind, 'level': level, 'text': text, 'action': action}
-
-
-def _round_half_up(x):
-    return int(x + 0.5)
 
 
 def _clamp_interval(n):
@@ -74,32 +70,11 @@ def build_suggestions(plant, rows, last_events, today, history=None):
                          {'type': 'set_interval', 'value': new}))
 
     # 3b. Interval tuning from the watering dates + soil reports (see plant_tuning).
-    enough_cycles = False
-    tuned_proposed = False
+    #     (The old fixed seasonal x1.25 / x0.75 rule was removed: it ignored the plant's own data.)
     if history is not None and plant['irrigation_mode'] == 'manual' and not config:
-        tuned, enough_cycles = tuned_suggestion(plant, history, today, _reset_day(last_events))
-        if tuned and tuned['kind'] == 'tuned':
+        tuned, _ = tuned_suggestion(plant, history, today, _reset_day(last_events))
+        if tuned:
             out.append(tuned)
-            tuned_proposed = True
-        elif tuned:
-            out.append(tuned)
-
-    # 4. Seasonal interval adjustment — once per season (season_ack), and not after the
-    #    interval was already tuned this season. Only a fallback: with enough measured cycles the
-    #    measurement already reflects the season.
-    key = season_key(today)
-    tuned_this_season = since_change is not None and season_key(since_change) == key
-    if (key and not config and not enough_cycles and not tuned_proposed
-            and plant.get('season_ack') != key and not tuned_this_season):
-        if key.endswith('summer'):
-            new = _clamp_interval(_round_half_up(interval * 0.75))
-            text = f'{name}: קיץ — מומלץ להשקות כל {new} ימים במקום {interval}'
-        else:
-            new = _clamp_interval(_round_half_up(interval * 1.25))
-            text = f'{name}: חורף — אפשר להאריך את המרווח ל-{new} ימים'
-        if new != interval:
-            out.append(_sugg(plant, 'seasonal', 'info', text,
-                             {'type': 'set_interval', 'value': new, 'season_key': key}))
 
     # 5. Fertilize reminder in growing season (Mar–Sep), plants older than 30 days
     last_fert = last_events.get('fertilize')

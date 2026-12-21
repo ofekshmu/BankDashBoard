@@ -43,13 +43,14 @@ class FakePlantStore:
                             'season_ack': None, 'interval_changed_at': None,
                             'created_at': f['created_at'], 'deleted_at': None,
                             'room_id': f.get('room_id'), 'config_id': f.get('config_id'),
-                            'died_at': None, 'death_cause': None, 'death_note': None}
+                            'died_at': None, 'death_cause': None, 'death_note': None,
+                            'rejected_at': None, 'rejected_interval': None}
         return pid
 
     def update_plant(self, pid, f):
         for k in ('name', 'plant_type', 'color', 'irrigation_mode', 'interval_days', 'auto_time',
                   'season_ack', 'interval_changed_at', 'room_id', 'config_id',
-                  'died_at', 'death_cause', 'death_note'):
+                  'died_at', 'death_cause', 'death_note', 'rejected_at', 'rejected_interval'):
             if k in f:
                 self.plants[pid][k] = f[k]
 

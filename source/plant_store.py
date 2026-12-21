@@ -10,13 +10,14 @@ DEFAULT_ROOMS = ('סלון', 'מטבח', 'חדר שינה', 'חדר עבודה',
 
 _PLANT_COLS = ('ID, Name, Plant_Type, Color, Irrigation_Mode, Interval_Days, '
                'Auto_Time, Season_Ack, Created_At, Deleted_At, Interval_Changed_At, Room_ID, Config_ID, '
-               'Died_At, Death_Cause, Death_Note')
+               'Died_At, Death_Cause, Death_Note, Rejected_At, Rejected_Interval')
 _PLANT_UPDATABLE = {
     'name': 'Name', 'plant_type': 'Plant_Type', 'color': 'Color',
     'irrigation_mode': 'Irrigation_Mode', 'interval_days': 'Interval_Days',
     'auto_time': 'Auto_Time', 'season_ack': 'Season_Ack', 'interval_changed_at': 'Interval_Changed_At',
     'room_id': 'Room_ID', 'config_id': 'Config_ID',
     'died_at': 'Died_At', 'death_cause': 'Death_Cause', 'death_note': 'Death_Note',
+    'rejected_at': 'Rejected_At', 'rejected_interval': 'Rejected_Interval',
 }
 _DAY_UPDATABLE = {'soil_status': 'Soil_Status', 'watered': 'Watered', 'auto_confirmed': 'Auto_Confirmed',
                   'auto_expected': 'Auto_Expected'}
@@ -32,7 +33,8 @@ def _plant(r):
             'irrigation_mode': r[4], 'interval_days': r[5], 'auto_time': r[6],
             'season_ack': r[7], 'created_at': r[8], 'deleted_at': r[9],
             'interval_changed_at': r[10], 'room_id': r[11], 'config_id': r[12],
-            'died_at': r[13], 'death_cause': r[14], 'death_note': r[15]}
+            'died_at': r[13], 'death_cause': r[14], 'death_note': r[15],
+            'rejected_at': r[16], 'rejected_interval': r[17]}
 
 
 def _room(r):
@@ -129,6 +131,9 @@ class PlantStore:
         self._q("ALTER TABLE Plants ADD COLUMN IF NOT EXISTS Died_At DATE")
         self._q("ALTER TABLE Plants ADD COLUMN IF NOT EXISTS Death_Cause TEXT")
         self._q("ALTER TABLE Plants ADD COLUMN IF NOT EXISTS Death_Note TEXT")
+        # A rejected interval proposal (when, and which value): it does not come back for one interval.
+        self._q("ALTER TABLE Plants ADD COLUMN IF NOT EXISTS Rejected_At DATE")
+        self._q("ALTER TABLE Plants ADD COLUMN IF NOT EXISTS Rejected_Interval INTEGER")
         self._q("""
             CREATE TABLE IF NOT EXISTS PlantEvents (
                 ID          SERIAL    PRIMARY KEY,

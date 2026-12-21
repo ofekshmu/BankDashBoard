@@ -9,7 +9,7 @@ PLANT_TYPES = ('cactus', 'monstera', 'fern', 'succulent', 'herb', 'flower', 'tre
                'spiky', 'strap', 'conifer', 'shrub')
 IRRIGATION_MODES = ('manual', 'auto')
 SOIL_STATUSES = ('dry', 'humid', 'wet')
-EVENT_TYPES = ('water', 'fertilize', 'repot', 'prune', 'pest')
+EVENT_TYPES = ('water', 'fertilize', 'repot', 'prune', 'pest', 'moved')   # 'moved' = to another room
 TIMELINE_DAYS = 14
 
 

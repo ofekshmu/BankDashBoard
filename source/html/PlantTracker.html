@@ -548,8 +548,8 @@ var PLANT_TYPES = [['monstera','מונסטרה'],['fern','שרך'],['cactus','ק
                    ['shrub','שיח']];
 var PALETTE = ['#1e9d8b','#2f6fb0','#7a5bc4','#c2577a','#d9822b','#4f8a3c','#b0503a','#3b8f9e'];
 var SOIL_LABELS = {dry: 'יבשה', humid: 'לחה', wet: 'רטובה'};
-var EVENT_LABELS = {water: 'השקיה', fertilize: 'דישון', repot: 'העברת עציץ', prune: 'גיזום', pest: 'טיפול במזיקים'};
-var EVENT_COLORS = {fertilize: '#d9822b', repot: '#7a5bc4', prune: '#4f8a3c', pest: '#c2577a'};
+var EVENT_LABELS = {water: 'השקיה', fertilize: 'דישון', repot: 'העברת עציץ', moved: 'הועבר חדר', prune: 'גיזום', pest: 'טיפול במזיקים'};
+var EVENT_COLORS = {fertilize: '#d9822b', repot: '#7a5bc4', moved: '#2f6fb0', prune: '#4f8a3c', pest: '#c2577a'};
 var ACTION_LABELS = {water_now: 'השקה עכשיו', fertilize_now: 'סמן דישון', set_soil: 'עדכן אדמה'};
 var AUTO_SOURCES = ['auto', 'auto_confirmed'];   // waterings recorded by a plant's irrigation schedule
 var WEEKDAYS = ['א','ב','ג','ד','ה','ו','ש'];
@@ -860,13 +860,14 @@ function renderSuggestions(){
 function plantTipsHtml(pid){
   if (!suggOpen) return '';
   var html = state.suggestions.map(function(s, i){
-    if (s.plant_id !== pid) return '';
+    if (s.plant_id !== pid || s.kind === 'insufficient_data') return '';   // 'insufficient_data' is for the assistant, not a tip
     var a = s.action, btns = '';
     if (a) {
       var label = a.type === 'set_interval' ? 'החל (' + a.value + ' ימים)' : ACTION_LABELS[a.type];
       btns += '<button class="btn btn-primary btn-xs" onclick="applySuggestion(' + i + ')">' + label + '</button>';
     }
     if (s.kind === 'seasonal') btns += '<button class="btn btn-ghost btn-xs" onclick="dismissSeason(' + s.plant_id + ')">התעלם</button>';
+    if (s.kind === 'tuned') btns += '<button class="btn btn-ghost btn-xs" onclick="rejectTuning(' + s.plant_id + ',' + a.value + ')">דחה</button>';
     // the card already shows the plant name, so drop the "name: " prefix
     var text = s.text.indexOf(':') > 0 ? s.text.slice(s.text.indexOf(':') + 1).trim() : s.text;
     return '<div class="pt-sugg ' + s.level + '"><span class="pt-sugg-text">💡 ' + esc(text) + '</span><span class="pt-sugg-btns">' + btns + '</span></div>';
@@ -883,7 +884,7 @@ function applySuggestion(i){
       var p = findIn(st.plants, pid);
       p.interval_days = a.value;
       p.status = localStatus(p);
-      dropSuggestions(st, pid, ['dries_fast', 'overwater', 'seasonal']);
+      dropSuggestions(st, pid, ['dries_fast', 'overwater', 'seasonal', 'tuned']);
     }, 'המרווח עודכן');
   } else if (a.type === 'water_now') {
     mutate('POST', '/api/plants/' + pid + '/events', {event_type: 'water', event_at: now}, function(st){
@@ -899,6 +900,12 @@ function applySuggestion(i){
   } else if (a.type === 'set_soil') {
     openDay(pid, TODAY);
   }
+}
+// The user turned down an interval proposal: the server remembers it, it comes back only after one interval.
+function rejectTuning(pid, value){
+  if (stillSaving(pid)) return;
+  mutate('POST', '/api/plants/' + pid + '/reject-suggestion', {interval_days: value},
+         function(st){ dropSuggestions(st, pid, ['tuned']); }, 'ההצעה נדחתה');
 }
 function dismissSeason(pid){
   if (stillSaving(pid)) return;

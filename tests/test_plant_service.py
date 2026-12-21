@@ -702,3 +702,64 @@ def test_archived_plant_keeps_photo():
     svc.mark_dead(s, pid, {}, T)
     assert svc.archive(s)[0]['photo']
     assert svc.get_photo(s, pid)[0] == 'image/jpeg'
+
+
+# ── interval tuning ─────────────────────────────────────────────────────────
+def _moist_history(s, pid, n=6, soil='humid'):
+    """n waterings (every 4 days, newest 2 days ago) each reported with `soil` that day."""
+    for i in range(n):
+        d = date(2026, 10, 14) - __import__('datetime').timedelta(days=2 + 4 * i)
+        s.upsert_day(pid, d, soil_status=soil, watered=True)
+
+
+def _tuned(payload):
+    return [x for x in payload['suggestions'] if x['kind'] == 'tuned']
+
+
+def test_payload_proposes_a_longer_interval_from_soil_at_watering():
+    s = FakePlantStore()
+    pid = _mk(s, plant_type='tree', interval_days=2)
+    _backdate(s, pid, date(2026, 8, 1))
+    _moist_history(s, pid)
+    t = _tuned(svc.build_payload(s, T))
+    assert len(t) == 1 and t[0]['plant_id'] == pid
+    assert t[0]['proposed_interval'] == 3 and t[0]['basis'] == 'soil_at_watering'
+
+
+def test_payload_has_no_tuned_proposal_for_auto_plants():
+    s = FakePlantStore()
+    pid = _mk(s, plant_type='tree', interval_days=2, irrigation_mode='auto')
+    _backdate(s, pid, date(2026, 8, 1))
+    _moist_history(s, pid)
+    kinds = [x['kind'] for x in svc.build_payload(s, T)['suggestions']]
+    assert 'tuned' not in kinds and 'insufficient_data' not in kinds
+
+
+def test_a_move_resets_the_history_the_proposal_uses():
+    s = FakePlantStore()
+    pid = _mk(s, plant_type='tree', interval_days=2)
+    _backdate(s, pid, date(2026, 8, 1))
+    _moist_history(s, pid)
+    svc.add_event(s, pid, {'event_type': 'moved', 'event_at': '2026-10-13T09:00'}, T)
+    assert _tuned(svc.build_payload(s, T)) == []
+
+
+def test_reject_blocks_the_proposal_for_one_interval():
+    s = FakePlantStore()
+    pid = _mk(s, plant_type='tree', interval_days=2)
+    _backdate(s, pid, date(2026, 8, 1))
+    _moist_history(s, pid)
+    svc.reject_tuning(s, pid, {'interval_days': 3}, T)
+    assert s.get_plant(pid)['rejected_at'] == T and s.get_plant(pid)['rejected_interval'] == 3
+    assert _tuned(svc.build_payload(s, T)) == []
+    assert _tuned(svc.build_payload(s, date(2026, 10, 16))) != []
+
+
+def test_reject_validates():
+    s = FakePlantStore()
+    pid = _mk(s)
+    for bad in ({}, {'interval_days': 'x'}, {'interval_days': 0}, {'interval_days': 61}):
+        with pytest.raises(svc.PlantError):
+            svc.reject_tuning(s, pid, bad, T)
+    with pytest.raises(svc.PlantError):
+        svc.reject_tuning(s, 999, {'interval_days': 3}, T)

@@ -24,6 +24,7 @@ DEFAULT_AUTO_TIME = '07:00'
 AUTO_SOURCE = 'auto'                          # watering recorded by the schedule itself
 AUTO_SOURCES = (AUTO_SOURCE, 'auto_confirmed')  # 'auto_confirmed': confirmed by hand before auto-recording
 _LEVEL_ORDER = {'alert': 0, 'warn': 1, 'info': 2}
+TUNING_HISTORY_DAYS = 90                      # history the interval-tuning proposals look at
 _HHMM = re.compile(r'^([01]\d|2[0-3]):[0-5]\d$')
 _HEX = re.compile(r'^#[0-9a-fA-F]{6}$')
 
@@ -580,6 +581,19 @@ def dismiss_season(store, pid, today):
     store.update_plant(pid, {'season_ack': key})
 
 
+def reject_tuning(store, pid, body, today):
+    """The user turned down an interval proposal: remember when and which value, so it does not come
+    back before one interval has passed."""
+    _require_plant(store, pid)
+    try:
+        value = int(body.get('interval_days'))
+    except (TypeError, ValueError):
+        raise PlantError('מרווח לא תקין')
+    if not 1 <= value <= 60:
+        raise PlantError('מרווח לא תקין')
+    store.update_plant(pid, {'rejected_at': today, 'rejected_interval': value})
+
+
 def water_due(store, body, today):
     at = _parse_event_at(body.get('event_at'), today)
     plants = store.list_plants()
@@ -703,6 +717,8 @@ def build_payload(store, today):
     active_rooms = {r['id'] for r in rooms}
     configs_by_id = {c['id']: c for c in configs}
     photos = store.photo_versions(ids)
+    tunable = [p['id'] for p in plants if p['irrigation_mode'] == 'manual' and not _plant_config(p, configs_by_id)]
+    history = store.get_days(tunable, today - timedelta(days=TUNING_HISTORY_DAYS), today)
     out, suggestions = [], []
     for p in plants:
         le = lasts.get(p['id'], {})
@@ -711,7 +727,8 @@ def build_payload(store, today):
         cfg = _plant_config(p, configs_by_id)
         out.append(_plant_json(p, le.get('water'), since, status, active_rooms, cfg, photos.get(p['id'])))
         sugg_plant = dict(p, config_name=cfg['name']) if cfg else p
-        suggestions.extend(build_suggestions(sugg_plant, days.get(p['id'], []), le, today))
+        suggestions.extend(build_suggestions(sugg_plant, days.get(p['id'], []), le, today,
+                                             history.get(p['id']) if p['id'] in tunable else None))
     suggestions.sort(key=lambda s: _LEVEL_ORDER[s['level']])
     return {
         'ok': True,

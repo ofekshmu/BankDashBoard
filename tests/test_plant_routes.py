@@ -283,3 +283,11 @@ def test_a_plain_read_loads_plants_and_configs_once(client):
     client.store.list_plants, client.store.list_configs = plants, configs
     assert client.get(f'/api/plants?today={TODAY}').get_json()['ok']
     assert calls == {'plants': 1, 'configs': 1}
+
+
+def test_reject_suggestion_route(client):
+    pid = _create(client, irrigation_mode='manual', interval_days=2)['created_id']
+    r = client.post(f'/api/plants/{pid}/reject-suggestion', json={'today': TODAY, 'interval_days': 3})
+    assert r.status_code == 200 and client.store.get_plant(pid)['rejected_interval'] == 3
+    r = client.post(f'/api/plants/{pid}/reject-suggestion', json={'today': TODAY, 'interval_days': 99})
+    assert r.status_code == 400

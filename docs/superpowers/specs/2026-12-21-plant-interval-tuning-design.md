@@ -48,7 +48,7 @@
 - המסקנה לגבי Instinct: כדי שאות א יתחיל לעבוד, צריך תצפיות גם **בימים שבין ההשקיות**. זה התפקיד של השאלה הממוקדת שלו.
 
 ## שינויים נדרשים
-1. **`plant_suggestions.py`**: כלל `tuned` (אותות א+ב), החזרה: `{kind:'tuned', plant_id, current_interval, proposed_interval, cycles_counted, basis, reason}` או `{kind:'insufficient_data', plant_id, missing}`.
+1. **`plant_suggestions.py`**: כלל `tuned` (אותות א+ב), החזרה: `{kind:'tuned', plant_id, current_interval, proposed_interval, basis, reason, + cycles_counted (basis median_days_to_dry) או waterings_counted + moist_waterings (basis soil_at_watering)}` או `{kind:'insufficient_data', plant_id, missing}`.
 2. **היסטוריה ארוכה למנוע**: היום `build_payload` מעביר ל-`build_suggestions` רק 14 יום (`TIMELINE_DAYS`). אין מספיק למחזורים. צריך שליפה נפרדת של **90 יום** (`store.get_days`) לשימוש המנוע בלבד. אין שינוי בחלון שמוצג בעמוד ואין שינוי במבנה `/api/dashboard/plants`.
 3. **איפוס היסטוריה** (העברת חדר / החלפת אדמה): **הוחלט על ידי אופק (2026-12-21): סוג אירוע.** סוג אירוע חדש `moved` ב-`EVENT_TYPES` לצד `repot` הקיים, ונקודת האיפוס = האירוע האחרון מהשניים. בלי שינוי ב-DB.
    כפתור "הועבר" בעמוד הצמחים.

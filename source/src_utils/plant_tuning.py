@@ -56,12 +56,14 @@ def _clamp(n):
     return max(MIN_INTERVAL, min(MAX_INTERVAL, n))
 
 
-def _proposal(plant, new, cycles, basis, reason):
+def _proposal(plant, new, basis, reason, evidence):
+    """`evidence` holds the counts the basis rests on: `cycles_counted` for the median of cycles,
+    `waterings_counted` + `moist_waterings` for the soil on watering days."""
     return {'plant_id': plant['id'], 'kind': 'tuned', 'level': 'info',
             'text': f"{plant['name']}: {reason}",
             'action': {'type': 'set_interval', 'value': new},
             'current_interval': plant['interval_days'], 'proposed_interval': new,
-            'cycles_counted': cycles, 'basis': basis, 'reason': reason}
+            'basis': basis, 'reason': reason, **evidence}
 
 
 def tuned_suggestion(plant, rows, today, reset_at=None):
@@ -89,7 +91,7 @@ def tuned_suggestion(plant, rows, today, reset_at=None):
             return None, True
         reason = (f'האדמה מתייבשת בערך {new} ימים אחרי ההשקיה (חציון של {len(cycles)} מחזורים) '
                   f'— מומלץ מרווח של {new} ימים במקום {interval}')
-        return _proposal(plant, new, len(cycles), 'median_days_to_dry', reason), True
+        return _proposal(plant, new, 'median_days_to_dry', reason, {'cycles_counted': len(cycles)}), True
 
     n, moist = soil_at_watering(rows, start)
     recent = any(r['watered'] and (today - r['day']).days <= B_RECENT_DAYS for r in rows)
@@ -100,7 +102,8 @@ def tuned_suggestion(plant, rows, today, reset_at=None):
             return None, False
         reason = (f'ב-{moist} מתוך {n} ההשקיות האחרונות האדמה הייתה עדיין לחה '
                   f'— מומלץ להאריך את המרווח ל-{new} ימים')
-        return _proposal(plant, new, len(cycles), 'soil_at_watering', reason), False
+        return _proposal(plant, new, 'soil_at_watering', reason,
+                         {'waterings_counted': n, 'moist_waterings': moist}), False
 
     missing = (f'חסרים {MIN_CYCLES - len(cycles)} מחזורים תקינים (יש {len(cycles)} מתוך {MIN_CYCLES}); '
                'כדאי לדווח מצב אדמה גם בימים שבין ההשקיות')

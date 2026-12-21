@@ -91,6 +91,8 @@ def test_signal_b_proposes_one_day_longer():
     assert not enough
     assert s['kind'] == 'tuned' and s['basis'] == 'soil_at_watering'
     assert s['proposed_interval'] == 3 and s['action']['value'] == 3
+    assert s['waterings_counted'] == 6 and s['moist_waterings'] == 4
+    assert 'cycles_counted' not in s
 
 
 def test_signal_b_needs_five_waterings_with_soil():
